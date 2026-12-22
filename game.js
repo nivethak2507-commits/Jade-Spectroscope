@@ -770,6 +770,11 @@
       this.bursts = [];
       this.ambientStars = [];
 
+      // Controllable jade block selection system
+      this.jadeBlocks = [];
+      this.selectedBlockIndex = -1;
+      this.hoveredBlockIndex = -1;
+
       this.onResize = this.handleResize.bind(this);
       this.onGlobalKeyDown = this.handleGlobalKeyDown.bind(this);
       this.loop = this.loop.bind(this);
@@ -786,10 +791,76 @@
       this.rafId = requestAnimationFrame(this.loop);
     }
 
+    layoutJadeBlocks() {
+      const count = this.currentLevelIndex === 1 ? 6 : 4;
+      const blockW = Math.min(68, Math.max(48, this.width * 0.068));
+      const blockH = blockW * 0.72;
+      const gap = Math.min(28, Math.max(14, this.width * 0.025));
+      const totalW = count * blockW + (count - 1) * gap;
+      const startX = (this.width - totalW) * 0.5;
+      const y = this.height * 0.84;
+
+      const glyphs = ['木', '水', '火', '金', '土', '光'];
+      const tints = ['#4ef2b8', '#52d6f5', '#f7c96e', '#a7f582', '#d9b56c', '#9ee8ff'];
+
+      this.jadeBlocks = Array.from({ length: count }, (_, i) => ({
+        x: startX + i * (blockW + gap),
+        y: y - blockH * 0.5,
+        w: blockW,
+        h: blockH,
+        glyph: glyphs[i % glyphs.length],
+        color: tints[i % tints.length],
+        pulse: 0,
+      }));
+
+      if (this.selectedBlockIndex >= count) {
+        this.selectedBlockIndex = count - 1;
+      }
+    }
+
+    getBlockIndexAt(px, py) {
+      for (let i = 0; i < this.jadeBlocks.length; i += 1) {
+        const b = this.jadeBlocks[i];
+        if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    selectBlock(index, playFeedback = true) {
+      if (index < 0 || index >= this.jadeBlocks.length) return;
+      this.selectedBlockIndex = index;
+      const b = this.jadeBlocks[index];
+      b.pulse = 1;
+      if (playFeedback) {
+        this.sound.playClick();
+        this.emitBurst(b.x + b.w * 0.5, b.y + b.h * 0.5, b.color, 8);
+      }
+    }
+
     bindEvents() {
       this.input.attach();
       window.addEventListener('resize', this.onResize);
       window.addEventListener('keydown', this.onGlobalKeyDown);
+
+      this.canvas.addEventListener('pointermove', (event) => {
+        if (this.state !== STATE.PLAYING) {
+          this.hoveredBlockIndex = -1;
+          return;
+        }
+        const rect = this.canvas.getBoundingClientRect();
+        this.hoveredBlockIndex = this.getBlockIndexAt(event.clientX - rect.left, event.clientY - rect.top);
+      });
+
+      this.canvas.addEventListener('pointerdown', (event) => {
+        if (this.state !== STATE.PLAYING) return;
+        const rect = this.canvas.getBoundingClientRect();
+        const hit = this.getBlockIndexAt(event.clientX - rect.left, event.clientY - rect.top);
+        if (hit !== -1) {
+          this.selectBlock(hit, true);
+        }
+      });
 
       this.ui.playBtn.addEventListener('click', () => {
         this.sound.playClick();
@@ -878,7 +949,23 @@
     }
 
     handleGlobalKeyDown(event) {
-      if (event.code === 'Space' || event.key.toLowerCase() === 'p') {
+      const key = event.key.toLowerCase();
+      if (this.state === STATE.PLAYING && this.jadeBlocks.length > 0) {
+        if (key === 'arrowleft' || key === 'a') {
+          const next = this.selectedBlockIndex <= 0 ? this.jadeBlocks.length - 1 : this.selectedBlockIndex - 1;
+          this.selectBlock(next, true);
+        } else if (key === 'arrowright' || key === 'd') {
+          const next = this.selectedBlockIndex < 0 ? 0 : (this.selectedBlockIndex + 1) % this.jadeBlocks.length;
+          this.selectBlock(next, true);
+        } else if (key === 'enter' || key === 'e') {
+          if (this.selectedBlockIndex >= 0) {
+            event.preventDefault();
+            this.selectBlock(this.selectedBlockIndex, true);
+          }
+        }
+      }
+
+      if (event.code === 'Space' || key === 'p') {
         if (this.state === STATE.PLAYING || this.state === STATE.PAUSED) {
           event.preventDefault();
           this.togglePause();
@@ -899,6 +986,7 @@
       this.canvas.height = Math.floor(this.height * this.dpr);
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       this.garden.resize(this.width, this.height);
+      this.layoutJadeBlocks();
 
       if (this.player.x === 0 && this.player.y === 0) {
         this.centerPlayer();
@@ -934,6 +1022,9 @@
       this.spawnTimer = 0.2;
       this.motes = [];
       this.bursts = [];
+      this.selectedBlockIndex = 0;
+      this.hoveredBlockIndex = -1;
+      this.layoutJadeBlocks();
       this.centerPlayer();
       this.updateUI();
     }
@@ -1054,6 +1145,9 @@
 
       this.player.angle += dt * (this.state === STATE.PLAYING ? 1.15 : 0.45);
       this.player.pulse = Math.max(0, this.player.pulse - dt * 3);
+      for (const b of this.jadeBlocks) {
+        b.pulse = Math.max(0, b.pulse - dt * 2.8);
+      }
 
       if (this.state !== STATE.PLAYING) {
         this.updateBursts(dt);
@@ -1255,8 +1349,89 @@
       }
     }
 
+    renderJadeBlocks() {
+      if (this.state !== STATE.PLAYING && this.state !== STATE.PAUSED) return;
+      const { ctx } = this;
+
+      this.jadeBlocks.forEach((b, i) => {
+        const isSelected = i === this.selectedBlockIndex;
+        const isHovered = i === this.hoveredBlockIndex;
+        const cx = b.x + b.w * 0.5;
+        const cy = b.y + b.h * 0.5;
+        const scale = 1 + (isSelected ? 0.08 : isHovered ? 0.04 : 0) + b.pulse * 0.08;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+
+        const hw = b.w * 0.5;
+        const hh = b.h * 0.5;
+
+        // Selection outer glow
+        if (isSelected) {
+          ctx.shadowColor = b.color;
+          ctx.shadowBlur = 22;
+        } else if (isHovered) {
+          ctx.shadowColor = 'rgba(78, 242, 184, 0.5)';
+          ctx.shadowBlur = 12;
+        }
+
+        // Carved jade block body
+        const grad = ctx.createLinearGradient(-hw, -hh, hw, hh);
+        grad.addColorStop(0, isSelected ? '#1f6e5a' : '#124239');
+        grad.addColorStop(1, isSelected ? '#0e3c32' : '#092420');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(-hw, -hh, b.w, b.h, 10);
+        ctx.fill();
+
+        // Border stroke
+        ctx.lineWidth = isSelected ? 2.6 : 1.5;
+        ctx.strokeStyle = isSelected ? '#f7c96e' : isHovered ? b.color : 'rgba(78, 242, 184, 0.35)';
+        ctx.stroke();
+
+        // Corner selection brackets for unmistakable highlight
+        if (isSelected) {
+          const pad = 6;
+          const len = 10;
+          ctx.shadowBlur = 8;
+          ctx.strokeStyle = '#4ef2b8';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          // Top-left
+          ctx.moveTo(-hw - pad, -hh - pad + len);
+          ctx.lineTo(-hw - pad, -hh - pad);
+          ctx.lineTo(-hw - pad + len, -hh - pad);
+          // Top-right
+          ctx.moveTo(hw + pad - len, -hh - pad);
+          ctx.lineTo(hw + pad, -hh - pad);
+          ctx.lineTo(hw + pad, -hh - pad + len);
+          // Bottom-left
+          ctx.moveTo(-hw - pad, hh + pad - len);
+          ctx.lineTo(-hw - pad, hh + pad);
+          ctx.lineTo(-hw - pad + len, hh + pad);
+          // Bottom-right
+          ctx.moveTo(hw + pad - len, hh + pad);
+          ctx.lineTo(hw + pad, hh + pad);
+          ctx.lineTo(hw + pad, hh + pad - len);
+          ctx.stroke();
+        }
+
+        // Elemental glyph
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = isSelected ? '#fff6d6' : b.color;
+        ctx.font = '600 20px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(b.glyph, 0, 1);
+
+        ctx.restore();
+      });
+    }
+
     render() {
       this.renderBackground();
+      this.renderJadeBlocks();
       this.renderMotes();
       this.renderPlayer();
       this.renderBursts();
