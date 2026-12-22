@@ -3,6 +3,7 @@
 
   const STATE = {
     MENU: 'menu',
+    STORY: 'story',
     LEVELS: 'levels',
     INSTRUCTIONS: 'instructions',
     EXIT: 'exit',
@@ -685,12 +686,15 @@
         integrity: document.getElementById('integrity-value'),
         finalScore: document.getElementById('final-score'),
         titleOverlay: document.getElementById('title-overlay'),
+        storyOverlay: document.getElementById('story-overlay'),
         levelsOverlay: document.getElementById('levels-overlay'),
         instructionsOverlay: document.getElementById('instructions-overlay'),
         pauseOverlay: document.getElementById('pause-overlay'),
         gameoverOverlay: document.getElementById('gameover-overlay'),
         exitOverlay: document.getElementById('exit-overlay'),
         playBtn: document.getElementById('play-btn'),
+        storySkipBtn: document.getElementById('story-skip-btn'),
+        storyContinueBtn: document.getElementById('story-continue-btn'),
         levelsBtn: document.getElementById('levels-btn'),
         instructionsBtn: document.getElementById('instructions-btn'),
         soundBtn: document.getElementById('sound-btn'),
@@ -758,6 +762,14 @@
       window.addEventListener('keydown', this.onGlobalKeyDown);
 
       this.ui.playBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.setState(STATE.STORY);
+      });
+      this.ui.storySkipBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.start(this.currentLevelIndex);
+      });
+      this.ui.storyContinueBtn.addEventListener('click', () => {
         this.sound.playClick();
         this.start(this.currentLevelIndex);
       });
@@ -904,6 +916,7 @@
 
       this.ui.hud.classList.toggle('is-visible', this.state === STATE.PLAYING || this.state === STATE.PAUSED);
       this.ui.titleOverlay.classList.toggle('is-visible', this.state === STATE.MENU);
+      this.ui.storyOverlay.classList.toggle('is-visible', this.state === STATE.STORY);
       this.ui.levelsOverlay.classList.toggle('is-visible', this.state === STATE.LEVELS);
       this.ui.instructionsOverlay.classList.toggle('is-visible', this.state === STATE.INSTRUCTIONS);
       this.ui.pauseOverlay.classList.toggle('is-visible', this.state === STATE.PAUSED);
