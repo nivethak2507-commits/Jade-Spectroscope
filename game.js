@@ -786,6 +786,7 @@
       this.draggingBlockIndex = -1;
       this.dragOffsetX = 0;
       this.dragOffsetY = 0;
+      this.blockPairs = [];
 
       // Core light dispersion state (0 = idle, 1 = fully dispersed)
       this.spectroscopeActive = false;
@@ -980,6 +981,9 @@
       });
 
       window.addEventListener('pointerup', () => {
+        if (this.draggingBlockIndex !== -1 && this.state === STATE.PLAYING) {
+          this.checkBlockPairing(this.draggingBlockIndex);
+        }
         this.draggingBlockIndex = -1;
       });
 
@@ -1146,6 +1150,7 @@
       this.bursts = [];
       this.selectedBlockIndex = 0;
       this.hoveredBlockIndex = -1;
+      this.blockPairs = [];
       this.spectroscopeActive = false;
       this.dispersion = 0;
       this.layoutJadeBlocks();
@@ -1484,9 +1489,82 @@
       }
     }
 
+    checkBlockPairing(draggedIndex) {
+      const a = this.jadeBlocks[draggedIndex];
+      if (!a) return;
+      const acx = a.x + a.w * 0.5;
+      const acy = a.y + a.h * 0.5;
+
+      for (let i = 0; i < this.jadeBlocks.length; i += 1) {
+        if (i === draggedIndex) continue;
+        const b = this.jadeBlocks[i];
+        const bcx = b.x + b.w * 0.5;
+        const bcy = b.y + b.h * 0.5;
+        const dist = Math.hypot(acx - bcx, acy - bcy);
+        const touchDist = (a.w + b.w) * 0.55;
+
+        if (dist <= touchDist) {
+          const alreadyPaired = this.blockPairs.some(
+            (p) => (p.a === draggedIndex && p.b === i) || (p.a === i && p.b === draggedIndex)
+          );
+          if (alreadyPaired) return;
+
+          if (a.polarity !== b.polarity) {
+            // Valid opposite-polarity pair!
+            this.blockPairs.push({ a: draggedIndex, b: i });
+            this.score += 30 * this.combo;
+            this.combo = Math.min(8, this.combo + 1);
+            this.sound.playCatch(true);
+            this.showFeedback(`Paired! (${a.polarity}) and (${b.polarity}) Connected`, '#4ef2b8');
+            this.emitBurst((acx + bcx) * 0.5, (acy + bcy) * 0.5, '#4ef2b8', 18);
+            this.updateUI();
+          } else {
+            // Invalid same-polarity repulsion!
+            const dx = acx - bcx || 1;
+            const dy = acy - bcy || 0;
+            const len = Math.hypot(dx, dy) || 1;
+            a.x = Math.min(Math.max(a.x + (dx / len) * 56, 12), this.width - a.w - 12);
+            a.y = Math.min(Math.max(a.y + (dy / len) * 32, 90), this.height - a.h - 12);
+            this.sound.playHit();
+            this.showFeedback(`Same Polarity (${a.polarity}/${b.polarity}) — Cannot Connect`, '#ff8a96');
+            this.emitBurst((acx + bcx) * 0.5, (acy + bcy) * 0.5, '#ff6b7a', 12);
+          }
+          return;
+        }
+      }
+    }
+
     renderJadeBlocks() {
       if (this.state !== STATE.PLAYING && this.state !== STATE.PAUSED) return;
       const { ctx } = this;
+
+      // Render glowing energy bridges for paired opposite-polarity blocks
+      for (const pair of this.blockPairs) {
+        const ba = this.jadeBlocks[pair.a];
+        const bb = this.jadeBlocks[pair.b];
+        if (!ba || !bb) continue;
+        const ax = ba.x + ba.w * 0.5;
+        const ay = ba.y + ba.h * 0.5;
+        const bx = bb.x + bb.w * 0.5;
+        const by = bb.y + bb.h * 0.5;
+
+        ctx.save();
+        ctx.strokeStyle = '#4ef2b8';
+        ctx.lineWidth = 4;
+        ctx.shadowColor = '#4ef2b8';
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+
+        const t = (this.elapsed * 1.1) % 1;
+        ctx.fillStyle = '#fff6d6';
+        ctx.beginPath();
+        ctx.arc(ax + (bx - ax) * t, ay + (by - ay) * t, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       this.jadeBlocks.forEach((b, i) => {
         const isSelected = i === this.selectedBlockIndex;
