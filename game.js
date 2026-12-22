@@ -14,10 +14,10 @@
   };
 
   const ELEMENTS = [
-    { name: 'Jade', glyph: '玉', lines: [0.11, 0.72, 0.78] },
-    { name: 'Amber', glyph: '琥', lines: [0.46, 0.56, 0.88] },
-    { name: 'Mist', glyph: '雾', lines: [0.22, 0.34, 0.64] },
-    { name: 'Iron', glyph: '铁', lines: [0.08, 0.38, 0.84, 0.92] },
+    { name: 'Jade', glyph: '玉', lines: [0.16, 0.74] },
+    { name: 'Amber', glyph: '琥', lines: [0.44, 0.86] },
+    { name: 'Mist', glyph: '雾', lines: [0.24, 0.62] },
+    { name: 'Iron', glyph: '铁', lines: [0.12, 0.56] },
     { name: 'Lotus', glyph: '莲', lines: [0.18, 0.51, 0.75] },
     { name: 'Storm', glyph: '雷', lines: [0.28, 0.43, 0.68, 0.86] },
   ];
@@ -867,7 +867,8 @@
     }
 
     setupLocks() {
-      const lockCount = this.currentLevelIndex === 1 ? 4 : 3;
+      // Level 1: single introductory elemental lock; Level 2: multi-lock challenge
+      const lockCount = this.currentLevelIndex === 1 ? 4 : 1;
       const poolSize = this.currentLevelIndex === 1 ? 6 : 4;
       const indices = Array.from({ length: poolSize }, (_, i) => i);
       // Shuffle indices for variety
