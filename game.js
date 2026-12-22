@@ -775,6 +775,12 @@
       this.selectedBlockIndex = -1;
       this.hoveredBlockIndex = -1;
 
+      // Core light dispersion state (0 = idle, 1 = fully dispersed)
+      this.spectroscopeActive = false;
+      this.dispersion = 0;
+      this.dispersionPulse = 0;
+      this.spectroscopeBounds = null;
+
       this.onResize = this.handleResize.bind(this);
       this.onGlobalKeyDown = this.handleGlobalKeyDown.bind(this);
       this.loop = this.loop.bind(this);
@@ -839,6 +845,23 @@
       }
     }
 
+    activateSpectroscope() {
+      this.spectroscopeActive = !this.spectroscopeActive;
+      this.dispersionPulse = 1;
+      this.sound.playCatch(true);
+      if (this.spectroscopeBounds) {
+        this.emitBurst(this.spectroscopeBounds.n2x, this.spectroscopeBounds.cy, '#4ef2b8', 14);
+      }
+    }
+
+    isPointOnSpectroscope(px, py) {
+      if (!this.spectroscopeBounds) return false;
+      const { n1x, n2x, cy, nodeR } = this.spectroscopeBounds;
+      const d1 = Math.hypot(px - n1x, py - cy);
+      const d2 = Math.hypot(px - n2x, py - cy);
+      return d1 <= nodeR * 1.4 || d2 <= nodeR * 1.4;
+    }
+
     bindEvents() {
       this.input.attach();
       window.addEventListener('resize', this.onResize);
@@ -856,7 +879,13 @@
       this.canvas.addEventListener('pointerdown', (event) => {
         if (this.state !== STATE.PLAYING) return;
         const rect = this.canvas.getBoundingClientRect();
-        const hit = this.getBlockIndexAt(event.clientX - rect.left, event.clientY - rect.top);
+        const px = event.clientX - rect.left;
+        const py = event.clientY - rect.top;
+        if (this.isPointOnSpectroscope(px, py)) {
+          this.activateSpectroscope();
+          return;
+        }
+        const hit = this.getBlockIndexAt(px, py);
         if (hit !== -1) {
           this.selectBlock(hit, true);
         }
@@ -958,10 +987,11 @@
           const next = this.selectedBlockIndex < 0 ? 0 : (this.selectedBlockIndex + 1) % this.jadeBlocks.length;
           this.selectBlock(next, true);
         } else if (key === 'enter' || key === 'e') {
+          event.preventDefault();
           if (this.selectedBlockIndex >= 0) {
-            event.preventDefault();
             this.selectBlock(this.selectedBlockIndex, true);
           }
+          this.activateSpectroscope();
         }
       }
 
@@ -1148,6 +1178,13 @@
       for (const b of this.jadeBlocks) {
         b.pulse = Math.max(0, b.pulse - dt * 2.8);
       }
+
+      // Smoothly animate light dispersion (active in gameplay, gentle idle preview in menu)
+      const targetDispersion = this.state === STATE.PLAYING
+        ? (this.spectroscopeActive ? 1 : 0.12)
+        : 0.35;
+      this.dispersion += (targetDispersion - this.dispersion) * (1 - Math.exp(-5.5 * dt));
+      this.dispersionPulse = Math.max(0, this.dispersionPulse - dt * 1.8);
 
       if (this.state !== STATE.PLAYING) {
         this.updateBursts(dt);
@@ -1430,60 +1467,94 @@
     }
 
     renderSpectroscopeAssembly() {
-      const { ctx, width, height, elapsed } = this;
+      const { ctx, width, height, elapsed, dispersion, dispersionPulse } = this;
       const cy = height * 0.48;
       const spread = Math.min(width * 0.16, 150);
       const n1x = width * 0.5 - spread;
       const n2x = width * 0.5 + spread;
       const nodeR = Math.min(34, Math.max(24, Math.min(width, height) * 0.048));
-      const pulse = 0.88 + Math.sin(elapsed * 2.4) * 0.12;
+      this.spectroscopeBounds = { n1x, n2x, cy, nodeR };
+
+      const pulse = 0.9 + Math.sin(elapsed * 2.6) * 0.1;
 
       ctx.save();
 
-      // Incoming white-gold beam entering Node 1
+      // Incoming white light beam entering Node 1
       const entryStartX = Math.max(24, n1x - spread * 0.95);
       const entryStartY = cy - nodeR * 1.1;
       const entryGrad = ctx.createLinearGradient(entryStartX, entryStartY, n1x, cy);
-      entryGrad.addColorStop(0, 'rgba(255, 248, 220, 0.12)');
-      entryGrad.addColorStop(1, 'rgba(255, 246, 200, 0.92)');
+      entryGrad.addColorStop(0, 'rgba(255, 255, 255, 0.15)');
+      entryGrad.addColorStop(1, `rgba(255, 252, 240, ${(0.55 + dispersion * 0.45).toFixed(3)})`);
       ctx.strokeStyle = entryGrad;
-      ctx.lineWidth = 4.5;
-      ctx.shadowColor = '#ffe8a3';
-      ctx.shadowBlur = 16;
+      ctx.lineWidth = 3.5 + dispersion * 2.5;
+      ctx.shadowColor = '#fff7d6';
+      ctx.shadowBlur = 14 + dispersion * 12;
       ctx.beginPath();
       ctx.moveTo(entryStartX, entryStartY);
       ctx.lineTo(n1x, cy);
       ctx.stroke();
 
-      // Dispersed colored spectrum bands exiting Node 2
-      const bands = [
-        { color: 'rgba(255, 95, 109, 0.58)', angle: -0.32 },
-        { color: 'rgba(247, 201, 110, 0.58)', angle: -0.16 },
-        { color: 'rgba(78, 242, 184, 0.62)', angle: 0 },
-        { color: 'rgba(82, 214, 245, 0.56)', angle: 0.16 },
-        { color: 'rgba(179, 136, 255, 0.52)', angle: 0.32 },
+      // Six visible spectrum bands (Red, Orange, Yellow, Green, Blue, Violet)
+      // Realistic refraction ordering: red bends least, violet bends most
+      const spectrum = [
+        { name: 'Red', rgb: '255, 68, 82', angle: -0.34 },
+        { name: 'Orange', rgb: '255, 148, 56', angle: -0.2 },
+        { name: 'Yellow', rgb: '255, 224, 72', angle: -0.07 },
+        { name: 'Green', rgb: '64, 232, 138', angle: 0.07 },
+        { name: 'Blue', rgb: '72, 174, 255', angle: 0.2 },
+        { name: 'Violet', rgb: '176, 108, 255', angle: 0.34 },
       ];
-      const beamLen = Math.min(width * 0.24, 220);
+      const maxBeamLen = Math.min(width * 0.28, 270);
+      const activeLen = maxBeamLen * (0.28 + dispersion * 0.72);
 
-      bands.forEach((band, i) => {
-        const wobble = Math.sin(elapsed * 1.8 + i * 0.7) * 0.015;
-        const a = band.angle + wobble;
-        const ex = n2x + Math.cos(a) * beamLen;
-        const ey = cy + Math.sin(a) * beamLen;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      spectrum.forEach((band, i) => {
+        const wobble = Math.sin(elapsed * 2.2 + i * 0.65) * (0.008 + dispersion * 0.01);
+        const a = band.angle * (0.35 + dispersion * 0.65) + wobble;
+        const sx = n2x + nodeR * 0.35;
+        const ex = sx + Math.cos(a) * activeLen;
+        const ey = cy + Math.sin(a) * activeLen;
 
-        ctx.strokeStyle = band.color;
-        ctx.lineWidth = 6 * pulse;
-        ctx.shadowColor = band.color;
-        ctx.shadowBlur = 14;
+        const beamGrad = ctx.createLinearGradient(sx, cy, ex, ey);
+        const alpha = (0.18 + dispersion * 0.62 + dispersionPulse * 0.16) * pulse;
+        beamGrad.addColorStop(0, `rgba(${band.rgb}, ${Math.min(1, alpha * 1.15).toFixed(3)})`);
+        beamGrad.addColorStop(0.65, `rgba(${band.rgb}, ${Math.min(1, alpha * 0.78).toFixed(3)})`);
+        beamGrad.addColorStop(1, `rgba(${band.rgb}, 0)`);
+
+        // Soft outer glow
+        ctx.strokeStyle = beamGrad;
+        ctx.lineWidth = (5 + dispersion * 8) * pulse;
+        ctx.shadowColor = `rgba(${band.rgb}, 0.9)`;
+        ctx.shadowBlur = 14 + dispersion * 10;
         ctx.beginPath();
-        ctx.moveTo(n2x + nodeR * 0.35, cy);
+        ctx.moveTo(sx, cy);
         ctx.lineTo(ex, ey);
         ctx.stroke();
+
+        // Crisp inner core ray
+        ctx.lineWidth = 1.6 + dispersion * 1.4;
+        ctx.beginPath();
+        ctx.moveTo(sx, cy);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+
+        // Traveling photon shimmer wave along each dispersed band
+        if (dispersion > 0.25) {
+          const waveT = (elapsed * 0.9 + i * 0.14) % 1;
+          const wx = sx + (ex - sx) * waveT;
+          const wy = cy + (ey - cy) * waveT;
+          ctx.fillStyle = `rgba(255, 255, 255, ${(0.75 * dispersion * (1 - waveT)).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(wx, wy, 2.2 + dispersion * 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
       });
+      ctx.restore();
 
       // Connecting jade conduit between Node 1 and Node 2
       ctx.shadowColor = '#4ef2b8';
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = 12 + dispersion * 10;
       ctx.strokeStyle = 'rgba(20, 94, 73, 0.9)';
       ctx.lineWidth = 10;
       ctx.beginPath();
@@ -1491,21 +1562,21 @@
       ctx.lineTo(n2x, cy);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(78, 242, 184, 0.85)';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = `rgba(78, 242, 184, ${(0.65 + dispersion * 0.35).toFixed(3)})`;
+      ctx.lineWidth = 3 + dispersion * 1.5;
       ctx.beginPath();
       ctx.moveTo(n1x, cy);
       ctx.lineTo(n2x, cy);
       ctx.stroke();
 
-      // Traveling light pulse along the conduit
-      const t = (elapsed * 0.55) % 1;
+      // Traveling white-gold light pulse along the conduit
+      const t = (elapsed * (0.55 + dispersion * 0.75)) % 1;
       const px = n1x + (n2x - n1x) * t;
-      ctx.fillStyle = '#fff6d6';
+      ctx.fillStyle = '#fff9e6';
       ctx.shadowColor = '#4ef2b8';
-      ctx.shadowBlur = 14;
+      ctx.shadowBlur = 16;
       ctx.beginPath();
-      ctx.arc(px, cy, 4.2, 0, Math.PI * 2);
+      ctx.arc(px, cy, 4 + dispersion * 1.8, 0, Math.PI * 2);
       ctx.fill();
 
       // Helper to draw each jade spectroscope node
@@ -1513,17 +1584,17 @@
         ctx.save();
         ctx.translate(x, y);
 
-        const halo = ctx.createRadialGradient(0, 0, nodeR * 0.25, 0, 0, nodeR * 1.9);
-        halo.addColorStop(0, 'rgba(78, 242, 184, 0.36)');
+        const halo = ctx.createRadialGradient(0, 0, nodeR * 0.25, 0, 0, nodeR * (1.9 + dispersion * 0.35));
+        halo.addColorStop(0, `rgba(78, 242, 184, ${(0.32 + dispersion * 0.24).toFixed(3)})`);
         halo.addColorStop(1, 'rgba(78, 242, 184, 0)');
         ctx.fillStyle = halo;
         ctx.shadowBlur = 0;
         ctx.beginPath();
-        ctx.arc(0, 0, nodeR * 1.9, 0, Math.PI * 2);
+        ctx.arc(0, 0, nodeR * (1.9 + dispersion * 0.35), 0, Math.PI * 2);
         ctx.fill();
 
         // Outer jade & gold ring
-        ctx.strokeStyle = '#f7c96e';
+        ctx.strokeStyle = this.spectroscopeActive ? '#fff2b8' : '#f7c96e';
         ctx.lineWidth = 2.4;
         ctx.beginPath();
         ctx.arc(0, 0, nodeR, 0, Math.PI * 2);
@@ -1531,7 +1602,7 @@
 
         // Inner hexagonal jade crystal
         ctx.rotate(rot);
-        ctx.fillStyle = 'rgba(30, 200, 142, 0.34)';
+        ctx.fillStyle = `rgba(30, 200, 142, ${(0.28 + dispersion * 0.26).toFixed(3)})`;
         ctx.strokeStyle = '#4ef2b8';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
@@ -1549,14 +1620,14 @@
 
         // Subtle label beneath node
         ctx.shadowBlur = 0;
-        ctx.fillStyle = 'rgba(233, 255, 247, 0.72)';
+        ctx.fillStyle = 'rgba(233, 255, 247, 0.78)';
         ctx.font = '600 11px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(label, x, y + nodeR + 18);
       };
 
-      drawNode(n1x, cy, elapsed * 0.5, 'ENTRY NODE');
-      drawNode(n2x, cy, -elapsed * 0.5, 'DISPERSION NODE');
+      drawNode(n1x, cy, elapsed * (0.5 + dispersion * 0.9), 'ENTRY NODE');
+      drawNode(n2x, cy, -elapsed * (0.5 + dispersion * 0.9), 'DISPERSION NODE');
 
       ctx.restore();
     }
