@@ -1268,7 +1268,8 @@
     }
 
     completeLevel() {
-      if (this.currentLevelIndex === 0 && !this.level1Completed) {
+      const isLevel1 = this.currentLevelIndex === 0;
+      if (isLevel1 && !this.level1Completed) {
         this.level1Completed = true;
         try {
           localStorage.setItem(STORAGE_KEY, 'true');
@@ -1277,9 +1278,16 @@
         }
       }
       this.sound.playCatch(true);
-      this.ui.completeTitle.textContent = `${LEVELS[this.currentLevelIndex].name} Complete!`;
-      this.ui.completeSubtitle.textContent = 'Level 2 Advanced Spectroscope is now unlocked.';
+      this.ui.completeTitle.textContent = isLevel1
+        ? 'Victory — Level 1 Complete!'
+        : 'Victory — All Elemental Gates Unlocked!';
+      this.ui.completeSubtitle.textContent = isLevel1
+        ? 'Level 2 Advanced Spectroscope is now unlocked.'
+        : 'You mastered the imperial spectroscope before the counterweights collapsed.';
       this.ui.completeScore.textContent = String(this.score);
+      if (this.ui.nextLevelBtn) {
+        this.ui.nextLevelBtn.textContent = isLevel1 ? 'Play Level 2' : 'Replay Level 2';
+      }
       this.setState(STATE.COMPLETE);
     }
 
