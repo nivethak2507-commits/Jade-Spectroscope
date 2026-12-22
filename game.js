@@ -23,6 +23,7 @@
   ];
 
   const STORAGE_KEY = 'jade_spectroscope_level1_done';
+  const CHALLENGE_BEST_KEY = 'jade_spectroscope_challenge_best';
 
   const LEVELS = [
     {
@@ -776,6 +777,7 @@
         storySkipBtn: document.getElementById('story-skip-btn'),
         storyContinueBtn: document.getElementById('story-continue-btn'),
         levelsBtn: document.getElementById('levels-btn'),
+        challengeBtn: document.getElementById('challenge-btn'),
         instructionsBtn: document.getElementById('instructions-btn'),
         soundBtn: document.getElementById('sound-btn'),
         exitBtn: document.getElementById('exit-btn'),
@@ -850,6 +852,12 @@
       // Level 2 cracking stone counterweights danger timer
       this.counterweightMaxTime = 60;
       this.counterweightTimer = 60;
+
+      // Challenge Mode state (keeps Level 1 & Level 2 unchanged)
+      this.challengeMode = false;
+      this.challengeMovesLeft = 12;
+      this.challengeWave = 1;
+      this.challengeBest = Number(localStorage.getItem(CHALLENGE_BEST_KEY) || 0);
 
       this.onResize = this.handleResize.bind(this);
       this.onGlobalKeyDown = this.handleGlobalKeyDown.bind(this);
@@ -976,10 +984,14 @@
         return;
       }
 
+      if (this.challengeMode) {
+        this.challengeMovesLeft = Math.max(0, this.challengeMovesLeft - 1);
+      }
+
       const selectedIdx = this.selectedBlockIndex >= 0 ? this.selectedBlockIndex : 0;
       if (selectedIdx === activeLock.elementIndex) {
         activeLock.unlocked = true;
-        this.score += 50 * this.combo;
+        this.score += (50 + (this.challengeMode ? 25 * this.challengeWave : 0)) * this.combo;
         this.combo = Math.min(8, this.combo + 1);
         this.sound.playCatch(true);
         this.showFeedback('All Objectives Validated — Gate Unlocked!', '#4ef2b8');
@@ -991,6 +1003,16 @@
 
         const nextIdx = this.locks.findIndex((l) => !l.unlocked);
         if (nextIdx === -1) {
+          if (this.challengeMode) {
+            // Award efficiency bonus for remaining moves and save best score
+            this.score += this.challengeMovesLeft * 20;
+            if (this.score > this.challengeBest) {
+              this.challengeBest = this.score;
+              try {
+                localStorage.setItem(CHALLENGE_BEST_KEY, String(this.challengeBest));
+              } catch (_) {}
+            }
+          }
           this.tutorialDone = true;
           this.completeLevel();
         } else {
@@ -998,9 +1020,17 @@
         }
       } else {
         this.sound.playHit();
-        this.showFeedback('Pattern Mismatch — Select another jade block', '#ff8a96');
+        this.showFeedback(
+          this.challengeMode
+            ? `Mismatch! Moves left: ${this.challengeMovesLeft}`
+            : 'Pattern Mismatch — Select another jade block',
+          '#ff8a96'
+        );
         if (this.spectroscopeBounds) {
           this.emitBurst(this.spectroscopeBounds.n2x, this.spectroscopeBounds.cy, '#ff6b7a', 10);
+        }
+        if (this.challengeMode && this.challengeMovesLeft <= 0) {
+          this.endGame();
         }
       }
     }
@@ -1079,6 +1109,12 @@
         this.sound.playClick();
         this.setState(STATE.LEVELS);
       });
+      if (this.ui.challengeBtn) {
+        this.ui.challengeBtn.addEventListener('click', () => {
+          this.sound.playClick();
+          this.startChallenge();
+        });
+      }
       this.ui.instructionsBtn.addEventListener('click', () => {
         this.sound.playClick();
         this.setState(STATE.INSTRUCTIONS);
@@ -1226,7 +1262,15 @@
       this.player.y = this.height * 0.72;
     }
 
-    start(levelIndex = this.currentLevelIndex) {
+    startChallenge() {
+      this.challengeMode = true;
+      this.challengeWave = 1;
+      this.challengeMovesLeft = 12;
+      this.start(1, true);
+    }
+
+    start(levelIndex = this.currentLevelIndex, keepChallenge = false) {
+      if (!keepChallenge) this.challengeMode = false;
       this.currentLevelIndex = Math.max(0, Math.min(levelIndex, LEVELS.length - 1));
       const level = LEVELS[this.currentLevelIndex];
       this.state = STATE.PLAYING;
@@ -1278,6 +1322,17 @@
         }
       }
       this.sound.playCatch(true);
+      if (this.challengeMode) {
+        const stars = this.score >= 800 ? '★★★' : this.score >= 400 ? '★★☆' : '★☆☆';
+        this.ui.completeTitle.textContent = `Challenge Clear! ${stars}`;
+        this.ui.completeSubtitle.textContent = `Best Score: ${this.challengeBest} • Remaining Moves Bonus Included`;
+        this.ui.completeScore.textContent = String(this.score);
+        if (this.ui.nextLevelBtn) {
+          this.ui.nextLevelBtn.textContent = 'Play Challenge Again';
+        }
+        this.setState(STATE.COMPLETE);
+        return;
+      }
       this.ui.completeTitle.textContent = isLevel1
         ? 'Victory — Level 1 Complete!'
         : 'Victory — All Elemental Gates Unlocked!';
@@ -1300,7 +1355,9 @@
       const mm = String(Math.floor(timeSec / 60)).padStart(2, '0');
       const ss = String(timeSec % 60).padStart(2, '0');
 
-      this.ui.level.textContent = this.currentLevelIndex === 0 ? 'Beginner' : 'Advanced';
+      this.ui.level.textContent = this.challengeMode
+        ? `Challenge W${this.challengeWave}`
+        : (this.currentLevelIndex === 0 ? 'Beginner' : 'Advanced');
       this.ui.score.textContent = String(this.score);
       if (this.ui.timer) this.ui.timer.textContent = `${mm}:${ss}`;
       if (this.ui.objectives) this.ui.objectives.textContent = String(remainingLocks);
