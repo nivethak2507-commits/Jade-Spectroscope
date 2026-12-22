@@ -13,6 +13,15 @@
     GAMEOVER: 'gameover',
   };
 
+  const ELEMENTS = [
+    { name: 'Jade', glyph: '玉', lines: [0.11, 0.72, 0.78] },
+    { name: 'Amber', glyph: '琥', lines: [0.46, 0.56, 0.88] },
+    { name: 'Mist', glyph: '雾', lines: [0.22, 0.34, 0.64] },
+    { name: 'Iron', glyph: '铁', lines: [0.08, 0.38, 0.84, 0.92] },
+    { name: 'Lotus', glyph: '莲', lines: [0.18, 0.51, 0.75] },
+    { name: 'Storm', glyph: '雷', lines: [0.28, 0.43, 0.68, 0.86] },
+  ];
+
   const STORAGE_KEY = 'jade_spectroscope_level1_done';
 
   const LEVELS = [
@@ -1632,9 +1641,66 @@
       ctx.restore();
     }
 
+    renderAbsorptionStrip() {
+      if (this.state !== STATE.PLAYING && this.state !== STATE.PAUSED) return;
+      const { ctx, width, height, dispersion } = this;
+      const idx = this.selectedBlockIndex >= 0 ? this.selectedBlockIndex : 0;
+      const element = ELEMENTS[idx % ELEMENTS.length];
+
+      const stripW = Math.min(340, width * 0.62);
+      const stripH = 26;
+      const x = (width - stripW) * 0.5;
+      const y = height * 0.64;
+
+      ctx.save();
+
+      // Label above strip
+      ctx.fillStyle = 'rgba(233, 255, 247, 0.88)';
+      ctx.font = '600 12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        `Element: ${element.name} (${element.glyph})  •  Absorption Pattern`,
+        width * 0.5,
+        y - 10
+      );
+
+      // Continuous visible spectrum background (Red -> Violet)
+      const grad = ctx.createLinearGradient(x, y, x + stripW, y);
+      grad.addColorStop(0.0, '#ff4452');
+      grad.addColorStop(0.2, '#ff9438');
+      grad.addColorStop(0.38, '#ffe048');
+      grad.addColorStop(0.56, '#40e88a');
+      grad.addColorStop(0.76, '#48aeff');
+      grad.addColorStop(1.0, '#b06cff');
+
+      ctx.globalAlpha = 0.45 + dispersion * 0.55;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(x, y, stripW, stripH, 6);
+      ctx.fill();
+
+      // Dark absorption lines for missing color bands
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#040b0a';
+      element.lines.forEach((pos) => {
+        const lx = x + pos * stripW;
+        ctx.fillRect(lx - 2.5, y, 5, stripH);
+      });
+
+      // Crisp jade frame
+      ctx.strokeStyle = 'rgba(78, 242, 184, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(x, y, stripW, stripH, 6);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
     render() {
       this.renderBackground();
       this.renderSpectroscopeAssembly();
+      this.renderAbsorptionStrip();
       this.renderJadeBlocks();
       this.renderMotes();
       this.renderPlayer();
