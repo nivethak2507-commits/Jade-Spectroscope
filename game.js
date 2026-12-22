@@ -779,10 +779,13 @@
       this.bursts = [];
       this.ambientStars = [];
 
-      // Controllable jade block selection system
+      // Controllable jade block selection & manual drag system
       this.jadeBlocks = [];
       this.selectedBlockIndex = -1;
       this.hoveredBlockIndex = -1;
+      this.draggingBlockIndex = -1;
+      this.dragOffsetX = 0;
+      this.dragOffsetY = 0;
 
       // Core light dispersion state (0 = idle, 1 = fully dispersed)
       this.spectroscopeActive = false;
@@ -832,6 +835,7 @@
         h: blockH,
         glyph: glyphs[i % glyphs.length],
         color: tints[i % tints.length],
+        polarity: i % 2 === 0 ? '+' : '-',
         pulse: 0,
       }));
 
@@ -943,7 +947,17 @@
           return;
         }
         const rect = this.canvas.getBoundingClientRect();
-        this.hoveredBlockIndex = this.getBlockIndexAt(event.clientX - rect.left, event.clientY - rect.top);
+        const px = event.clientX - rect.left;
+        const py = event.clientY - rect.top;
+
+        if (this.draggingBlockIndex !== -1) {
+          const b = this.jadeBlocks[this.draggingBlockIndex];
+          b.x = Math.min(Math.max(px - this.dragOffsetX, 12), this.width - b.w - 12);
+          b.y = Math.min(Math.max(py - this.dragOffsetY, 90), this.height - b.h - 12);
+          return;
+        }
+
+        this.hoveredBlockIndex = this.getBlockIndexAt(px, py);
       });
 
       this.canvas.addEventListener('pointerdown', (event) => {
@@ -958,7 +972,15 @@
         const hit = this.getBlockIndexAt(px, py);
         if (hit !== -1) {
           this.selectBlock(hit, true);
+          const b = this.jadeBlocks[hit];
+          this.draggingBlockIndex = hit;
+          this.dragOffsetX = px - b.x;
+          this.dragOffsetY = py - b.y;
         }
+      });
+
+      window.addEventListener('pointerup', () => {
+        this.draggingBlockIndex = -1;
       });
 
       this.ui.playBtn.addEventListener('click', () => {
@@ -1536,7 +1558,24 @@
         ctx.font = '600 20px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(b.glyph, 0, 1);
+        ctx.fillText(b.glyph, 0, 2);
+
+        // Clear polarity badge (+ positive in jade/gold, - negative in coral/amber)
+        const isPos = b.polarity === '+';
+        const badgeR = 10;
+        const bx = hw - 4;
+        const by = -hh + 4;
+        ctx.fillStyle = isPos ? '#1ec88e' : '#e05361';
+        ctx.beginPath();
+        ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#041510';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 14px system-ui, sans-serif';
+        ctx.fillText(b.polarity, bx, by + 0.5);
 
         ctx.restore();
       });
