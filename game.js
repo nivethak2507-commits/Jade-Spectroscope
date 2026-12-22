@@ -3,10 +3,74 @@
 
   const STATE = {
     MENU: 'menu',
+    LEVELS: 'levels',
+    INSTRUCTIONS: 'instructions',
+    EXIT: 'exit',
     PLAYING: 'playing',
     PAUSED: 'paused',
     GAMEOVER: 'gameover',
   };
+
+  const LEVELS = [
+    { label: 'I', name: 'Courtyard Dawn', integrity: 3, baseInterval: 0.95, minInterval: 0.42, speedBonus: 0, hazardRate: 0.2 },
+    { label: 'II', name: 'Lantern Promenade', integrity: 3, baseInterval: 0.76, minInterval: 0.34, speedBonus: 42, hazardRate: 0.25 },
+    { label: 'III', name: 'Moon Gate Sanctum', integrity: 2, baseInterval: 0.62, minInterval: 0.28, speedBonus: 78, hazardRate: 0.3 },
+  ];
+
+  class SoundManager {
+    constructor() {
+      this.enabled = true;
+      this.ctx = null;
+    }
+
+    ensureContext() {
+      if (!this.enabled) return null;
+      if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    }
+
+    toggle() {
+      this.enabled = !this.enabled;
+      if (this.enabled) {
+        this.playTone(587.33, 0.08, 'sine', 0.06);
+      }
+      return this.enabled;
+    }
+
+    playTone(freq, duration = 0.1, type = 'sine', volume = 0.05) {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    playClick() {
+      this.playTone(523.25, 0.06, 'triangle', 0.04);
+    }
+
+    playCatch(isAmber) {
+      this.playTone(isAmber ? 783.99 : 659.25, 0.12, 'sine', 0.055);
+    }
+
+    playHit() {
+      this.playTone(196, 0.18, 'sawtooth', 0.05);
+    }
+  }
 
   const CONFIG = {
     colors: {
@@ -615,21 +679,37 @@
 
       this.ui = {
         hud: document.getElementById('hud'),
+        level: document.getElementById('level-value'),
         score: document.getElementById('score-value'),
         combo: document.getElementById('combo-value'),
         integrity: document.getElementById('integrity-value'),
         finalScore: document.getElementById('final-score'),
         titleOverlay: document.getElementById('title-overlay'),
+        levelsOverlay: document.getElementById('levels-overlay'),
+        instructionsOverlay: document.getElementById('instructions-overlay'),
         pauseOverlay: document.getElementById('pause-overlay'),
         gameoverOverlay: document.getElementById('gameover-overlay'),
-        startBtn: document.getElementById('start-btn'),
+        exitOverlay: document.getElementById('exit-overlay'),
+        playBtn: document.getElementById('play-btn'),
+        levelsBtn: document.getElementById('levels-btn'),
+        instructionsBtn: document.getElementById('instructions-btn'),
+        soundBtn: document.getElementById('sound-btn'),
+        exitBtn: document.getElementById('exit-btn'),
+        levelsBackBtn: document.getElementById('levels-back-btn'),
+        instructionsBackBtn: document.getElementById('instructions-back-btn'),
         resumeBtn: document.getElementById('resume-btn'),
         restartPauseBtn: document.getElementById('restart-pause-btn'),
+        pauseMenuBtn: document.getElementById('pause-menu-btn'),
         restartBtn: document.getElementById('restart-btn'),
+        gameoverMenuBtn: document.getElementById('gameover-menu-btn'),
+        exitBackBtn: document.getElementById('exit-back-btn'),
+        levelCards: Array.from(document.querySelectorAll('.level-card')),
       };
 
       this.input = new InputManager(this.canvas);
       this.garden = new GardenScene();
+      this.sound = new SoundManager();
+      this.currentLevelIndex = 0;
       this.state = STATE.MENU;
       this.width = 0;
       this.height = 0;
@@ -677,10 +757,65 @@
       window.addEventListener('resize', this.onResize);
       window.addEventListener('keydown', this.onGlobalKeyDown);
 
-      this.ui.startBtn.addEventListener('click', () => this.start());
+      this.ui.playBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.start(this.currentLevelIndex);
+      });
+      this.ui.levelsBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.setState(STATE.LEVELS);
+      });
+      this.ui.instructionsBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.setState(STATE.INSTRUCTIONS);
+      });
+      this.ui.soundBtn.addEventListener('click', () => {
+        const enabled = this.sound.toggle();
+        this.ui.soundBtn.textContent = `Sound: ${enabled ? 'On' : 'Off'}`;
+        this.ui.soundBtn.setAttribute('aria-pressed', String(enabled));
+      });
+      this.ui.exitBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.setState(STATE.EXIT);
+      });
+
+      this.ui.levelsBackBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.setState(STATE.MENU);
+      });
+      this.ui.instructionsBackBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.setState(STATE.MENU);
+      });
+      this.ui.exitBackBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.setState(STATE.MENU);
+      });
+      this.ui.pauseMenuBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.setState(STATE.MENU);
+      });
+      this.ui.gameoverMenuBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.setState(STATE.MENU);
+      });
+
       this.ui.resumeBtn.addEventListener('click', () => this.togglePause());
-      this.ui.restartPauseBtn.addEventListener('click', () => this.start());
-      this.ui.restartBtn.addEventListener('click', () => this.start());
+      this.ui.restartPauseBtn.addEventListener('click', () => this.start(this.currentLevelIndex));
+      this.ui.restartBtn.addEventListener('click', () => this.start(this.currentLevelIndex));
+
+      this.ui.levelCards.forEach((card) => {
+        card.addEventListener('click', () => {
+          this.sound.playClick();
+          const idx = Number(card.dataset.level) || 0;
+          this.start(idx);
+        });
+      });
+    }
+
+    setState(nextState) {
+      this.state = nextState;
+      this.updateUI();
     }
 
     handleGlobalKeyDown(event) {
@@ -730,11 +865,13 @@
       this.player.y = this.height * 0.72;
     }
 
-    start() {
+    start(levelIndex = this.currentLevelIndex) {
+      this.currentLevelIndex = Math.max(0, Math.min(levelIndex, LEVELS.length - 1));
+      const level = LEVELS[this.currentLevelIndex];
       this.state = STATE.PLAYING;
       this.score = 0;
       this.combo = 1;
-      this.integrity = CONFIG.maxIntegrity;
+      this.integrity = level.integrity;
       this.spawnTimer = 0.2;
       this.motes = [];
       this.bursts = [];
@@ -759,27 +896,33 @@
     }
 
     updateUI() {
+      const level = LEVELS[this.currentLevelIndex];
+      this.ui.level.textContent = level.label;
       this.ui.score.textContent = String(this.score);
       this.ui.combo.textContent = `x${this.combo}`;
       this.ui.integrity.textContent = String(this.integrity);
 
-      this.ui.hud.classList.toggle('hidden', this.state === STATE.MENU);
-      this.ui.titleOverlay.classList.toggle('hidden', this.state !== STATE.MENU);
-      this.ui.pauseOverlay.classList.toggle('hidden', this.state !== STATE.PAUSED);
-      this.ui.gameoverOverlay.classList.toggle('hidden', this.state !== STATE.GAMEOVER);
+      this.ui.hud.classList.toggle('is-visible', this.state === STATE.PLAYING || this.state === STATE.PAUSED);
+      this.ui.titleOverlay.classList.toggle('is-visible', this.state === STATE.MENU);
+      this.ui.levelsOverlay.classList.toggle('is-visible', this.state === STATE.LEVELS);
+      this.ui.instructionsOverlay.classList.toggle('is-visible', this.state === STATE.INSTRUCTIONS);
+      this.ui.pauseOverlay.classList.toggle('is-visible', this.state === STATE.PAUSED);
+      this.ui.gameoverOverlay.classList.toggle('is-visible', this.state === STATE.GAMEOVER);
+      this.ui.exitOverlay.classList.toggle('is-visible', this.state === STATE.EXIT);
     }
 
     spawnMote() {
+      const level = LEVELS[this.currentLevelIndex];
       const margin = 36;
       const roll = Math.random();
       let kind = 'jade';
-      if (roll > 0.78) {
+      if (roll > 1 - level.hazardRate) {
         kind = 'hazard';
-      } else if (roll > 0.56) {
+      } else if (roll > 1 - level.hazardRate - 0.22) {
         kind = 'amber';
       }
 
-      const speedBase = 105 + Math.min(this.score * 0.9, 190);
+      const speedBase = 105 + level.speedBonus + Math.min(this.score * 0.9, 190);
       this.motes.push({
         x: margin + Math.random() * Math.max(40, this.width - margin * 2),
         y: -24,
@@ -845,11 +988,12 @@
       this.player.y = Math.min(Math.max(this.player.y, this.player.radius), this.height - this.player.radius);
 
       // Spawning
+      const level = LEVELS[this.currentLevelIndex];
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
         this.spawnMote();
-        const ramp = Math.min(this.score * 0.004, CONFIG.spawn.baseInterval - CONFIG.spawn.minInterval);
-        this.spawnTimer = CONFIG.spawn.baseInterval - ramp;
+        const ramp = Math.min(this.score * 0.004, level.baseInterval - level.minInterval);
+        this.spawnTimer = level.baseInterval - ramp;
       }
 
       // Motes & collisions
@@ -865,6 +1009,7 @@
             this.integrity -= 1;
             this.combo = 1;
             this.player.pulse = 1;
+            this.sound.playHit();
             this.emitBurst(mote.x, mote.y, CONFIG.colors.hazard, 16);
             this.motes.splice(i, 1);
             this.updateUI();
@@ -880,6 +1025,7 @@
           this.score += points * this.combo;
           this.combo = Math.min(8, this.combo + 1);
           this.player.pulse = 0.7;
+          this.sound.playCatch(mote.kind === 'amber');
           this.emitBurst(
             mote.x,
             mote.y,

@@ -11,7 +11,11 @@
     <canvas id="game-canvas"></canvas>
 
     <div id="ui-layer">
-      <header id="hud" class="hidden" aria-live="polite">
+      <header id="hud" class="hud-panel" aria-live="polite">
+        <div class="hud-item">
+          <span class="hud-label">Level</span>
+          <span id="level-value" class="hud-value">I</span>
+        </div>
         <div class="hud-item">
           <span class="hud-label">Score</span>
           <span id="score-value" class="hud-value">0</span>
@@ -26,25 +30,83 @@
         </div>
       </header>
 
-      <section id="title-overlay" class="overlay">
-        <p class="eyebrow">Optical Arcade Prototype</p>
+      <!-- Main Menu -->
+      <section id="title-overlay" class="overlay menu-card is-visible" aria-label="Main Menu">
+        <div class="crest" aria-hidden="true"></div>
+        <p class="eyebrow">Imperial Terrace Edition</p>
         <h1 class="title">Jade Spectroscope</h1>
-        <p class="subtitle">Move the prism lens to catch matching jade &amp; amber spectrum motes.</p>
-        <button id="start-btn" type="button" class="primary-btn">Start</button>
-        <p class="hint">Mouse / Touch / Arrow Keys &bull; Space to Pause</p>
+        <p class="subtitle">Align the prism lens beneath the moon gate and gather drifting spectrum motes.</p>
+
+        <nav class="menu-actions" aria-label="Main Menu Actions">
+          <button id="play-btn" type="button" class="primary-btn menu-btn">Play</button>
+          <button id="levels-btn" type="button" class="secondary-btn menu-btn">Level Selection</button>
+          <button id="instructions-btn" type="button" class="secondary-btn menu-btn">Instructions</button>
+          <button id="sound-btn" type="button" class="secondary-btn menu-btn" aria-pressed="true">Sound: On</button>
+          <button id="exit-btn" type="button" class="ghost-btn menu-btn">Exit</button>
+        </nav>
       </section>
 
-      <section id="pause-overlay" class="overlay hidden">
+      <!-- Level Selection -->
+      <section id="levels-overlay" class="overlay menu-card" aria-label="Level Selection">
+        <p class="eyebrow">Choose Terrace</p>
+        <h2 class="overlay-heading">Level Selection</h2>
+        <div class="level-grid">
+          <button type="button" class="level-card" data-level="0">
+            <span class="level-num">I</span>
+            <span class="level-name">Courtyard Dawn</span>
+            <span class="level-meta">Calm pace &bull; 3 Integrity</span>
+          </button>
+          <button type="button" class="level-card" data-level="1">
+            <span class="level-num">II</span>
+            <span class="level-name">Lantern Promenade</span>
+            <span class="level-meta">Swift motes &bull; 3 Integrity</span>
+          </button>
+          <button type="button" class="level-card" data-level="2">
+            <span class="level-num">III</span>
+            <span class="level-name">Moon Gate Sanctum</span>
+            <span class="level-meta">Master trial &bull; 2 Integrity</span>
+          </button>
+        </div>
+        <button id="levels-back-btn" type="button" class="secondary-btn">Back to Menu</button>
+      </section>
+
+      <!-- Instructions -->
+      <section id="instructions-overlay" class="overlay menu-card" aria-label="Instructions">
+        <p class="eyebrow">How to Play</p>
+        <h2 class="overlay-heading">Instructions</h2>
+        <ul class="instructions-list">
+          <li><strong>Move:</strong> Mouse, touch, or Arrow / WASD keys.</li>
+          <li><strong>Jade Motes:</strong> Catch for +10 points and build resonance combo.</li>
+          <li><strong>Amber Motes:</strong> Rare light for +20 points.</li>
+          <li><strong>Crimson Shards:</strong> Avoid them or lose lens integrity.</li>
+          <li><strong>Pause:</strong> Press <code>Space</code> or <code>P</code> during play.</li>
+        </ul>
+        <button id="instructions-back-btn" type="button" class="secondary-btn">Back to Menu</button>
+      </section>
+
+      <!-- Pause -->
+      <section id="pause-overlay" class="overlay menu-card" aria-label="Paused">
         <h2 class="overlay-heading">Paused</h2>
-        <button id="resume-btn" type="button" class="primary-btn">Resume</button>
-        <button id="restart-pause-btn" type="button" class="secondary-btn">Restart</button>
+        <button id="resume-btn" type="button" class="primary-btn menu-btn">Resume</button>
+        <button id="restart-pause-btn" type="button" class="secondary-btn menu-btn">Restart</button>
+        <button id="pause-menu-btn" type="button" class="ghost-btn menu-btn">Main Menu</button>
       </section>
 
-      <section id="gameover-overlay" class="overlay hidden">
+      <!-- Game Over -->
+      <section id="gameover-overlay" class="overlay menu-card" aria-label="Game Over">
         <p class="eyebrow">Lens Depleted</p>
         <h2 class="overlay-heading">Calibration Lost</h2>
         <p class="subtitle">Final Score: <strong id="final-score">0</strong></p>
-        <button id="restart-btn" type="button" class="primary-btn">Play Again</button>
+        <button id="restart-btn" type="button" class="primary-btn menu-btn">Play Again</button>
+        <button id="gameover-menu-btn" type="button" class="secondary-btn menu-btn">Main Menu</button>
+      </section>
+
+      <!-- Exit -->
+      <section id="exit-overlay" class="overlay menu-card" aria-label="Exit">
+        <p class="eyebrow">Farewell</p>
+        <h2 class="overlay-heading">Thank You for Playing</h2>
+        <p class="subtitle">You may close this browser tab, or return to the terrace garden.</p>
+        <button id="exit-back-btn" type="button" class="primary-btn menu-btn">Return to Menu</button>
       </section>
     </div>
   </main>
