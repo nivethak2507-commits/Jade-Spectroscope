@@ -711,8 +711,11 @@
         hud: document.getElementById('hud'),
         level: document.getElementById('level-value'),
         score: document.getElementById('score-value'),
-        combo: document.getElementById('combo-value'),
-        integrity: document.getElementById('integrity-value'),
+        timer: document.getElementById('timer-value'),
+        objectives: document.getElementById('objectives-value'),
+        dangerFill: document.getElementById('hud-danger-fill'),
+        hudPauseBtn: document.getElementById('hud-pause-btn'),
+        hudRestartBtn: document.getElementById('hud-restart-btn'),
         finalScore: document.getElementById('final-score'),
         titleOverlay: document.getElementById('title-overlay'),
         storyOverlay: document.getElementById('story-overlay'),
@@ -1075,6 +1078,18 @@
       this.ui.resumeBtn.addEventListener('click', () => this.togglePause());
       this.ui.restartPauseBtn.addEventListener('click', () => this.start(this.currentLevelIndex));
       this.ui.restartBtn.addEventListener('click', () => this.start(this.currentLevelIndex));
+      if (this.ui.hudPauseBtn) {
+        this.ui.hudPauseBtn.addEventListener('click', () => {
+          this.sound.playClick();
+          this.togglePause();
+        });
+      }
+      if (this.ui.hudRestartBtn) {
+        this.ui.hudRestartBtn.addEventListener('click', () => {
+          this.sound.playClick();
+          this.start(this.currentLevelIndex);
+        });
+      }
 
       this.ui.nextLevelBtn.addEventListener('click', () => {
         this.sound.playClick();
@@ -1191,6 +1206,7 @@
       this.setupLocks();
       this.tutorialStep = 0;
       this.tutorialDone = this.currentLevelIndex !== 0;
+      this.levelElapsed = 0;
       this.counterweightTimer = this.counterweightMaxTime;
       this.centerPlayer();
       this.updateUI();
@@ -1230,10 +1246,24 @@
 
     updateUI() {
       const level = LEVELS[this.currentLevelIndex];
-      this.ui.level.textContent = level.label;
+      const remainingLocks = this.locks.filter((l) => !l.unlocked).length;
+      const timeSec = this.currentLevelIndex === 1
+        ? Math.ceil(this.counterweightTimer)
+        : Math.floor(this.levelElapsed || 0);
+      const mm = String(Math.floor(timeSec / 60)).padStart(2, '0');
+      const ss = String(timeSec % 60).padStart(2, '0');
+
+      this.ui.level.textContent = this.currentLevelIndex === 0 ? 'Beginner' : 'Advanced';
       this.ui.score.textContent = String(this.score);
-      this.ui.combo.textContent = `x${this.combo}`;
-      this.ui.integrity.textContent = String(this.integrity);
+      if (this.ui.timer) this.ui.timer.textContent = `${mm}:${ss}`;
+      if (this.ui.objectives) this.ui.objectives.textContent = String(remainingLocks);
+      if (this.ui.dangerFill) {
+        const pct = this.currentLevelIndex === 1
+          ? Math.max(0, Math.min(100, (this.counterweightTimer / this.counterweightMaxTime) * 100))
+          : 100;
+        this.ui.dangerFill.style.width = `${pct.toFixed(1)}%`;
+        this.ui.dangerFill.style.background = pct < 25 ? '#ff6b7a' : pct < 55 ? '#f7c96e' : '#4ef2b8';
+      }
 
       // Update Level 2 lock state
       if (this.ui.level2Card && this.ui.level2Status) {
@@ -1324,6 +1354,14 @@
       this.dispersionPulse = Math.max(0, this.dispersionPulse - dt * 1.8);
       if (this.feedbackTimer > 0) {
         this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
+      }
+
+      if (this.state === STATE.PLAYING) {
+        this.levelElapsed = (this.levelElapsed || 0) + dt;
+        // Update HUD timer smoothly
+        if (Math.floor(this.levelElapsed * 2) !== Math.floor((this.levelElapsed - dt) * 2)) {
+          this.updateUI();
+        }
       }
 
       // Level 2: countdown cracking stone counterweights

@@ -14,19 +14,29 @@
       <header id="hud" class="hud-panel" aria-live="polite">
         <div class="hud-item">
           <span class="hud-label">Level</span>
-          <span id="level-value" class="hud-value">I</span>
+          <span id="level-value" class="hud-value hud-sm">Beginner</span>
         </div>
         <div class="hud-item">
           <span class="hud-label">Score</span>
           <span id="score-value" class="hud-value">0</span>
         </div>
         <div class="hud-item">
-          <span class="hud-label">Resonance</span>
-          <span id="combo-value" class="hud-value">x1</span>
+          <span class="hud-label">Timer</span>
+          <span id="timer-value" class="hud-value">00:00</span>
         </div>
         <div class="hud-item">
-          <span class="hud-label">Integrity</span>
-          <span id="integrity-value" class="hud-value">3</span>
+          <span class="hud-label">Objectives</span>
+          <span id="objectives-value" class="hud-value">1</span>
+        </div>
+        <div class="hud-item hud-meter-item">
+          <span class="hud-label">Danger</span>
+          <div class="hud-meter-track">
+            <div id="hud-danger-fill" class="hud-meter-fill"></div>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <button id="hud-pause-btn" type="button" class="hud-btn" title="Pause">Pause</button>
+          <button id="hud-restart-btn" type="button" class="hud-btn" title="Restart">Restart</button>
         </div>
       </header>
 

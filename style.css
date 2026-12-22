@@ -56,12 +56,16 @@ body {
 
 .hud-panel {
   position: absolute;
-  top: 16px;
+  top: 12px;
   left: 50%;
   transform: translate(-50%, -18px);
   display: flex;
-  gap: 22px;
-  padding: 10px 22px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  max-width: 96vw;
+  padding: 8px 16px;
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
   border-radius: 999px;
@@ -74,27 +78,76 @@ body {
 .hud-panel.is-visible {
   opacity: 1;
   transform: translate(-50%, 0);
+  pointer-events: auto;
 }
 
 .hud-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 62px;
+  min-width: 52px;
 }
 
 .hud-label {
-  font-size: 0.66rem;
+  font-size: 0.62rem;
   text-transform: uppercase;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.12em;
   color: var(--text-muted);
 }
 
 .hud-value {
-  font-size: 1.12rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--jade-bright);
   font-variant-numeric: tabular-nums;
+}
+
+.hud-sm {
+  font-size: 0.86rem;
+}
+
+.hud-meter-item {
+  min-width: 78px;
+  gap: 4px;
+}
+
+.hud-meter-track {
+  width: 74px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.hud-meter-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--jade-bright);
+  transition: width 160ms linear, background 200ms ease;
+}
+
+.hud-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.hud-btn {
+  appearance: none;
+  border: 1px solid var(--panel-border);
+  background: rgba(14, 48, 42, 0.72);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.hud-btn:hover {
+  background: rgba(78, 242, 184, 0.18);
+  border-color: var(--jade-bright);
 }
 
 .overlay {
