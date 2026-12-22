@@ -1538,7 +1538,8 @@
       if (this.state !== STATE.PLAYING && this.state !== STATE.PAUSED) return;
       const { ctx } = this;
 
-      // Render glowing energy bridges for paired opposite-polarity blocks
+      // Render stable glowing jade bridges connecting paired opposite-polarity blocks
+      // AND routing light between the spectroscope Entry Node and Dispersion Node
       for (const pair of this.blockPairs) {
         const ba = this.jadeBlocks[pair.a];
         const bb = this.jadeBlocks[pair.b];
@@ -1548,21 +1549,55 @@
         const bx = bb.x + bb.w * 0.5;
         const by = bb.y + bb.h * 0.5;
 
+        // Order left-to-right so light flows smoothly from Entry Node to Dispersion Node
+        const left = ax <= bx ? { x: ax, y: ay } : { x: bx, y: by };
+        const right = ax <= bx ? { x: bx, y: by } : { x: ax, y: ay };
+
         ctx.save();
+
+        // Optional links connecting the paired bridge up to the spectroscope nodes
+        if (this.spectroscopeBounds) {
+          const { n1x, n2x, cy } = this.spectroscopeBounds;
+          ctx.strokeStyle = 'rgba(78, 242, 184, 0.45)';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([7, 6]);
+          ctx.lineDashOffset = -this.elapsed * 32;
+          ctx.beginPath();
+          ctx.moveTo(n1x, cy);
+          ctx.lineTo(left.x, left.y);
+          ctx.moveTo(right.x, right.y);
+          ctx.lineTo(n2x, cy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Solid outer jade casing of the bridge
+        ctx.strokeStyle = 'rgba(18, 92, 72, 0.92)';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(left.x, left.y);
+        ctx.lineTo(right.x, right.y);
+        ctx.stroke();
+
+        // Glowing jade energy core
         ctx.strokeStyle = '#4ef2b8';
         ctx.lineWidth = 4;
         ctx.shadowColor = '#4ef2b8';
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = 16;
         ctx.beginPath();
-        ctx.moveTo(ax, ay);
-        ctx.lineTo(bx, by);
+        ctx.moveTo(left.x, left.y);
+        ctx.lineTo(right.x, right.y);
         ctx.stroke();
 
-        const t = (this.elapsed * 1.1) % 1;
-        ctx.fillStyle = '#fff6d6';
-        ctx.beginPath();
-        ctx.arc(ax + (bx - ax) * t, ay + (by - ay) * t, 4, 0, Math.PI * 2);
-        ctx.fill();
+        // Traveling light pulses gliding along the bridge
+        for (let p = 0; p < 2; p += 1) {
+          const t = (this.elapsed * 0.85 + p * 0.5) % 1;
+          ctx.fillStyle = '#fff6d6';
+          ctx.beginPath();
+          ctx.arc(left.x + (right.x - left.x) * t, left.y + (right.y - left.y) * t, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
 
