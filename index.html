@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Jade Spectroscope</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="game-shell" aria-label="Jade Spectroscope game viewport">
+    <canvas id="game-canvas"></canvas>
+
+    <div id="ui-layer">
+      <header id="hud" class="hidden" aria-live="polite">
+        <div class="hud-item">
+          <span class="hud-label">Score</span>
+          <span id="score-value" class="hud-value">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Resonance</span>
+          <span id="combo-value" class="hud-value">x1</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Integrity</span>
+          <span id="integrity-value" class="hud-value">3</span>
+        </div>
+      </header>
+
+      <section id="title-overlay" class="overlay">
+        <p class="eyebrow">Optical Arcade Prototype</p>
+        <h1 class="title">Jade Spectroscope</h1>
+        <p class="subtitle">Move the prism lens to catch matching jade &amp; amber spectrum motes.</p>
+        <button id="start-btn" type="button" class="primary-btn">Start</button>
+        <p class="hint">Mouse / Touch / Arrow Keys &bull; Space to Pause</p>
+      </section>
+
+      <section id="pause-overlay" class="overlay hidden">
+        <h2 class="overlay-heading">Paused</h2>
+        <button id="resume-btn" type="button" class="primary-btn">Resume</button>
+        <button id="restart-pause-btn" type="button" class="secondary-btn">Restart</button>
+      </section>
+
+      <section id="gameover-overlay" class="overlay hidden">
+        <p class="eyebrow">Lens Depleted</p>
+        <h2 class="overlay-heading">Calibration Lost</h2>
+        <p class="subtitle">Final Score: <strong id="final-score">0</strong></p>
+        <button id="restart-btn" type="button" class="primary-btn">Play Again</button>
+      </section>
+    </div>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
