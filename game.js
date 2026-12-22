@@ -108,6 +108,506 @@
     }
   }
 
+  class GardenScene {
+    constructor() {
+      this.width = 0;
+      this.height = 0;
+      this.bambooBack = [];
+      this.bambooFront = [];
+      this.lanterns = [];
+      this.clouds = [];
+      this.fireflies = [];
+    }
+
+    resize(width, height) {
+      this.width = width;
+      this.height = height;
+      this.buildScene();
+    }
+
+    buildScene() {
+      const { width: w, height: h } = this;
+
+      // Distant mist clouds
+      this.clouds = Array.from({ length: 5 }, (_, i) => ({
+        x: (w * i) / 4 + Math.random() * 80,
+        y: h * (0.14 + (i % 3) * 0.08),
+        scale: 0.75 + Math.random() * 0.7,
+        speed: 4 + Math.random() * 7,
+        alpha: 0.07 + Math.random() * 0.06,
+      }));
+
+      // Bamboo stalks framing both sides (back & front layers)
+      this.bambooBack = [];
+      this.bambooFront = [];
+      const addCluster = (target, side, count, minX, maxX, baseColor, leafColor, thickness) => {
+        for (let i = 0; i < count; i += 1) {
+          const t = count > 1 ? i / (count - 1) : 0.5;
+          const x = side === 'left'
+            ? minX + t * (maxX - minX)
+            : w - (minX + t * (maxX - minX));
+          const tilt = (side === 'left' ? 1 : -1) * (0.04 + Math.random() * 0.08);
+          target.push({
+            x,
+            baseY: h + 12,
+            height: h * (0.58 + Math.random() * 0.42),
+            segments: 6 + Math.floor(Math.random() * 4),
+            thickness: thickness * (0.78 + Math.random() * 0.42),
+            tilt,
+            swayPhase: Math.random() * Math.PI * 2,
+            swaySpeed: 0.8 + Math.random() * 0.6,
+            baseColor,
+            leafColor,
+            side,
+          });
+        }
+      };
+
+      const sideSpread = Math.min(w * 0.2, 220);
+      addCluster(this.bambooBack, 'left', 4, 8, sideSpread * 0.95, '#133831', '#1b4f44', 9);
+      addCluster(this.bambooBack, 'right', 4, 8, sideSpread * 0.95, '#133831', '#1b4f44', 9);
+      addCluster(this.bambooFront, 'left', 3, 2, sideSpread * 0.6, '#0b2621', '#195446', 14);
+      addCluster(this.bambooFront, 'right', 3, 2, sideSpread * 0.6, '#0b2621', '#195446', 14);
+
+      // Hanging imperial lanterns (pavilion eaves + terrace posts)
+      const cx = w * 0.5;
+      const pavW = Math.min(w * 0.48, 420);
+      const terraceY = h * 0.64;
+      this.lanterns = [
+        { x: cx - pavW * 0.44, y: terraceY - pavW * 0.34, scale: 0.85, phase: 0.2, rope: 18 },
+        { x: cx + pavW * 0.44, y: terraceY - pavW * 0.34, scale: 0.85, phase: 1.7, rope: 18 },
+        { x: cx - pavW * 0.26, y: terraceY - pavW * 0.16, scale: 0.72, phase: 2.9, rope: 14 },
+        { x: cx + pavW * 0.26, y: terraceY - pavW * 0.16, scale: 0.72, phase: 4.1, rope: 14 },
+        { x: w * 0.16, y: terraceY - 22, scale: 1.0, phase: 0.9, rope: 10 },
+        { x: w * 0.84, y: terraceY - 22, scale: 1.0, phase: 3.4, rope: 10 },
+      ];
+
+      // Magical jade & gold fireflies
+      this.fireflies = Array.from({ length: 28 }, () => ({
+        x: Math.random() * w,
+        y: h * (0.18 + Math.random() * 0.76),
+        r: 1.2 + Math.random() * 2.1,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -5 - Math.random() * 11,
+        phase: Math.random() * Math.PI * 2,
+        isGold: Math.random() > 0.55,
+      }));
+    }
+
+    update(dt) {
+      const { width: w, height: h } = this;
+      for (const cloud of this.clouds) {
+        cloud.x += cloud.speed * dt;
+        if (cloud.x > w + 180) cloud.x = -180;
+      }
+
+      for (const f of this.fireflies) {
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        if (f.y < h * 0.12) {
+          f.y = h * 0.96;
+          f.x = Math.random() * w;
+        }
+        if (f.x < -10) f.x = w + 10;
+        if (f.x > w + 10) f.x = -10;
+      }
+    }
+
+    render(ctx, elapsed) {
+      const { width: w, height: h } = this;
+      const horizonY = h * 0.64;
+
+      this.drawSkyAndMoon(ctx, w, h, elapsed);
+      this.drawClouds(ctx);
+      this.drawMountains(ctx, w, h, horizonY);
+      this.drawBambooLayer(ctx, this.bambooBack, elapsed);
+      this.drawImperialPavilion(ctx, w * 0.5, horizonY, Math.min(w * 0.48, 420));
+      this.drawTerraceAndPathway(ctx, w, h, horizonY);
+      this.drawBalustrade(ctx, w, horizonY);
+      this.drawBambooLayer(ctx, this.bambooFront, elapsed);
+      this.drawLanterns(ctx, elapsed);
+      this.drawFireflies(ctx, elapsed);
+    }
+
+    drawSkyAndMoon(ctx, w, h, elapsed) {
+      const sky = ctx.createLinearGradient(0, 0, 0, h * 0.72);
+      sky.addColorStop(0, '#051116');
+      sky.addColorStop(0.38, '#0b2528');
+      sky.addColorStop(0.75, '#123a35');
+      sky.addColorStop(1, '#18473e');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      // Luminous moon with jade-gold aura
+      const mx = w * 0.5;
+      const my = h * 0.22;
+      const mr = Math.min(w, h) * 0.085;
+      const pulse = 1 + Math.sin(elapsed * 0.6) * 0.03;
+
+      const halo = ctx.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 3.8 * pulse);
+      halo.addColorStop(0, 'rgba(247, 232, 185, 0.34)');
+      halo.addColorStop(0.35, 'rgba(110, 235, 192, 0.14)');
+      halo.addColorStop(1, 'rgba(10, 35, 32, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(mx, my, mr * 3.8 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      const disc = ctx.createRadialGradient(mx - mr * 0.2, my - mr * 0.2, mr * 0.1, mx, my, mr);
+      disc.addColorStop(0, '#fff9e6');
+      disc.addColorStop(0.8, '#f0dc9e');
+      disc.addColorStop(1, '#c9b47a');
+      ctx.fillStyle = disc;
+      ctx.beginPath();
+      ctx.arc(mx, my, mr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    drawClouds(ctx) {
+      for (const c of this.clouds) {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.scale(c.scale, c.scale);
+        ctx.fillStyle = `rgba(170, 230, 210, ${c.alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 110, 16, 0, 0, Math.PI * 2);
+        ctx.ellipse(-42, -8, 52, 14, 0, 0, Math.PI * 2);
+        ctx.ellipse(46, -6, 60, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    drawMountains(ctx, w, h, horizonY) {
+      const drawRidge = (color, baseOffset, peaks) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        ctx.lineTo(0, horizonY - baseOffset);
+        peaks.forEach(([px, py]) => {
+          ctx.lineTo(px * w, horizonY - py * h);
+        });
+        ctx.lineTo(w, horizonY - baseOffset);
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+      };
+
+      drawRidge('rgba(12, 42, 39, 0.72)', 65, [
+        [0.12, 0.24], [0.26, 0.14], [0.38, 0.27], [0.5, 0.18],
+        [0.64, 0.29], [0.78, 0.16], [0.9, 0.23],
+      ]);
+      drawRidge('rgba(8, 30, 28, 0.88)', 35, [
+        [0.08, 0.16], [0.22, 0.09], [0.34, 0.18], [0.46, 0.08],
+        [0.58, 0.14], [0.72, 0.19], [0.86, 0.1],
+      ]);
+    }
+
+    drawCurvedRoof(ctx, cx, y, width, height, fill, trim) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx - width * 0.56, y + height * 0.12);
+      ctx.quadraticCurveTo(cx - width * 0.3, y - height * 0.08, cx, y - height);
+      ctx.quadraticCurveTo(cx + width * 0.3, y - height * 0.08, cx + width * 0.56, y + height * 0.12);
+      ctx.quadraticCurveTo(cx + width * 0.42, y + height * 0.32, cx, y + height * 0.26);
+      ctx.quadraticCurveTo(cx - width * 0.42, y + height * 0.32, cx - width * 0.56, y + height * 0.12);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+
+      // Jade/gold ridge trim
+      ctx.strokeStyle = trim;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Center jade finial
+      ctx.fillStyle = '#4ef2b8';
+      ctx.beginPath();
+      ctx.arc(cx, y - height - 5, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawImperialPavilion(ctx, cx, baseY, pavW) {
+      const lowerH = pavW * 0.26;
+      const upperW = pavW * 0.64;
+      const upperH = pavW * 0.18;
+
+      // Soft warm sanctuary glow behind pillars
+      const glow = ctx.createRadialGradient(cx, baseY - lowerH * 0.45, 10, cx, baseY - lowerH * 0.45, pavW * 0.48);
+      glow.addColorStop(0, 'rgba(247, 201, 110, 0.28)');
+      glow.addColorStop(1, 'rgba(247, 201, 110, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, baseY - lowerH * 0.45, pavW * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Lower hall interior
+      ctx.fillStyle = '#1b1614';
+      ctx.fillRect(cx - pavW * 0.32, baseY - lowerH, pavW * 0.64, lowerH);
+
+      // Glowing lattice doorway
+      const doorW = pavW * 0.18;
+      const doorH = lowerH * 0.72;
+      const doorGrad = ctx.createLinearGradient(0, baseY - doorH, 0, baseY);
+      doorGrad.addColorStop(0, '#f7c96e');
+      doorGrad.addColorStop(1, '#b8682b');
+      ctx.fillStyle = doorGrad;
+      ctx.globalAlpha = 0.72;
+      ctx.fillRect(cx - doorW / 2, baseY - doorH, doorW, doorH);
+      ctx.globalAlpha = 1;
+
+      // Vermilion pillars
+      ctx.fillStyle = '#7a2824';
+      [-0.31, -0.14, 0.14, 0.31].forEach((offset) => {
+        ctx.fillRect(cx + pavW * offset - 4, baseY - lowerH, 8, lowerH);
+      });
+
+      // Lower upturned roof
+      this.drawCurvedRoof(ctx, cx, baseY - lowerH - 4, pavW, pavW * 0.16, '#0d3b34', '#4ef2b8');
+
+      // Upper tier walls & glowing windows
+      const upperBaseY = baseY - lowerH - pavW * 0.12;
+      ctx.fillStyle = '#151f1d';
+      ctx.fillRect(cx - upperW * 0.28, upperBaseY - upperH, upperW * 0.56, upperH);
+      ctx.fillStyle = 'rgba(247, 201, 110, 0.58)';
+      ctx.fillRect(cx - upperW * 0.12, upperBaseY - upperH * 0.72, upperW * 0.24, upperH * 0.48);
+
+      // Upper upturned roof
+      this.drawCurvedRoof(ctx, cx, upperBaseY - upperH, upperW, pavW * 0.14, '#0f473e', '#f7c96e');
+    }
+
+    drawTerraceAndPathway(ctx, w, h, horizonY) {
+      // Terrace ground plane
+      const ground = ctx.createLinearGradient(0, horizonY, 0, h);
+      ground.addColorStop(0, '#0f2c28');
+      ground.addColorStop(0.45, '#0a201e');
+      ground.addColorStop(1, '#061412');
+      ctx.fillStyle = ground;
+      ctx.fillRect(0, horizonY, w, h - horizonY);
+
+      // Perspective stone pathway
+      const topHalf = Math.min(w * 0.075, 76);
+      const botHalf = Math.min(w * 0.34, 340);
+      const cx = w * 0.5;
+
+      const pathGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+      pathGrad.addColorStop(0, '#1e423c');
+      pathGrad.addColorStop(0.55, '#152e2a');
+      pathGrad.addColorStop(1, '#0d1f1d');
+
+      ctx.fillStyle = pathGrad;
+      ctx.beginPath();
+      ctx.moveTo(cx - topHalf, horizonY);
+      ctx.lineTo(cx + topHalf, horizonY);
+      ctx.lineTo(cx + botHalf, h);
+      ctx.lineTo(cx - botHalf, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Jade-inlaid border edges
+      ctx.strokeStyle = 'rgba(78, 242, 184, 0.28)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - topHalf, horizonY);
+      ctx.lineTo(cx - botHalf, h);
+      ctx.moveTo(cx + topHalf, horizonY);
+      ctx.lineTo(cx + botHalf, h);
+      ctx.stroke();
+
+      // Perspective flagstone seams
+      const rows = 8;
+      ctx.strokeStyle = 'rgba(78, 242, 184, 0.14)';
+      ctx.lineWidth = 1.2;
+      for (let i = 1; i < rows; i += 1) {
+        const t = (i / rows) ** 1.45;
+        const y = horizonY + (h - horizonY) * t;
+        const half = topHalf + (botHalf - topHalf) * t;
+        ctx.beginPath();
+        ctx.moveTo(cx - half, y);
+        ctx.lineTo(cx + half, y);
+        ctx.stroke();
+      }
+
+      // Subtle jade medallion inlay at the center of the courtyard
+      const medY = horizonY + (h - horizonY) * 0.42;
+      ctx.save();
+      ctx.translate(cx, medY);
+      ctx.scale(1, 0.34);
+      ctx.strokeStyle = 'rgba(78, 242, 184, 0.3)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.min(w * 0.11, 90), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(247, 201, 110, 0.24)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.min(w * 0.075, 62), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawBalustrade(ctx, w, horizonY) {
+      const railH = 26;
+      const railY = horizonY - railH;
+      const gapHalf = Math.min(w * 0.082, 82);
+      const cx = w * 0.5;
+
+      const drawSide = (x0, x1) => {
+        ctx.fillStyle = '#173832';
+        ctx.fillRect(x0, railY, x1 - x0, 6);
+        ctx.fillStyle = '#102925';
+        ctx.fillRect(x0, horizonY - 6, x1 - x0, 6);
+
+        const span = x1 - x0;
+        const posts = Math.max(2, Math.floor(span / 88));
+        for (let i = 0; i <= posts; i += 1) {
+          const px = x0 + (span * i) / posts;
+          ctx.fillStyle = '#1c443c';
+          ctx.fillRect(px - 5, railY - 6, 10, railH + 6);
+          // Carved glowing jade orb finial
+          ctx.fillStyle = '#4ef2b8';
+          ctx.beginPath();
+          ctx.arc(px, railY - 9, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      };
+
+      drawSide(0, cx - gapHalf);
+      drawSide(cx + gapHalf, w);
+    }
+
+    drawBambooLayer(ctx, stalks, elapsed) {
+      for (const s of stalks) {
+        const sway = Math.sin(elapsed * s.swaySpeed + s.swayPhase) * 0.032;
+        const segH = s.height / s.segments;
+        let x = s.x;
+        let y = s.baseY;
+        let angle = s.tilt + sway;
+
+        ctx.save();
+        for (let i = 0; i < s.segments; i += 1) {
+          const nx = x + Math.sin(angle) * segH;
+          const ny = y - Math.cos(angle) * segH;
+          const thick = s.thickness * (1 - i * 0.06);
+
+          ctx.strokeStyle = s.baseColor;
+          ctx.lineWidth = thick;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(nx, ny);
+          ctx.stroke();
+
+          // Bamboo node highlight
+          ctx.strokeStyle = 'rgba(78, 242, 184, 0.22)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(nx - thick * 0.55, ny);
+          ctx.lineTo(nx + thick * 0.55, ny);
+          ctx.stroke();
+
+          // Leaf clusters on upper segments
+          if (i >= 2) {
+            const dir = (i % 2 === 0 ? 1 : -1) * (s.side === 'left' ? 1 : -1);
+            this.drawBambooLeaves(ctx, nx, ny, dir, s.leafColor, 18 + (i % 3) * 7);
+          }
+
+          x = nx;
+          y = ny;
+          angle += sway * 0.45;
+        }
+        ctx.restore();
+      }
+    }
+
+    drawBambooLeaves(ctx, x, y, dir, color, len) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = color;
+      [-0.45, -0.05, 0.38].forEach((a) => {
+        ctx.save();
+        ctx.rotate(dir > 0 ? a : Math.PI - a);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(len * 0.5, -5, len, 0);
+        ctx.quadraticCurveTo(len * 0.5, 5, 0, 0);
+        ctx.fill();
+        ctx.restore();
+      });
+      ctx.restore();
+    }
+
+    drawLanterns(ctx, elapsed) {
+      for (const l of this.lanterns) {
+        const sway = Math.sin(elapsed * 1.15 + l.phase) * 0.08;
+        ctx.save();
+        ctx.translate(l.x, l.y);
+        ctx.rotate(sway);
+        ctx.scale(l.scale, l.scale);
+
+        // Cord
+        ctx.strokeStyle = '#d9b56c';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -l.rope);
+        ctx.lineTo(0, 0);
+        ctx.stroke();
+
+        // Warm ambient light pool
+        const pulse = 0.92 + Math.sin(elapsed * 2.8 + l.phase) * 0.08;
+        const glow = ctx.createRadialGradient(0, 12, 4, 0, 12, 58 * pulse);
+        glow.addColorStop(0, 'rgba(255, 200, 105, 0.42)');
+        glow.addColorStop(0.5, 'rgba(235, 110, 62, 0.16)');
+        glow.addColorStop(1, 'rgba(235, 110, 62, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 12, 58 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Lantern body
+        const body = ctx.createRadialGradient(0, 11, 2, 0, 12, 16);
+        body.addColorStop(0, '#fff2b8');
+        body.addColorStop(0.55, '#f07b3a');
+        body.addColorStop(1, '#9e281e');
+        ctx.fillStyle = body;
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 11, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Gold caps & tassel
+        ctx.fillStyle = '#d9a74a';
+        ctx.fillRect(-6, -1, 12, 3);
+        ctx.fillRect(-6, 23, 12, 3);
+        ctx.strokeStyle = '#d94d3b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 26);
+        ctx.lineTo(0, 35);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    drawFireflies(ctx, elapsed) {
+      for (const f of this.fireflies) {
+        const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(elapsed * 2.1 + f.phase));
+        const color = f.isGold
+          ? `rgba(247, 201, 110, ${twinkle.toFixed(3)})`
+          : `rgba(78, 242, 184, ${twinkle.toFixed(3)})`;
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.shadowColor = f.isGold ? '#f7c96e' : '#4ef2b8';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
   class JadeSpectroscopeGame {
     constructor() {
       this.canvas = document.getElementById('game-canvas');
@@ -129,6 +629,7 @@
       };
 
       this.input = new InputManager(this.canvas);
+      this.garden = new GardenScene();
       this.state = STATE.MENU;
       this.width = 0;
       this.height = 0;
@@ -203,6 +704,7 @@
       this.canvas.width = Math.floor(this.width * this.dpr);
       this.canvas.height = Math.floor(this.height * this.dpr);
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.garden.resize(this.width, this.height);
 
       if (this.player.x === 0 && this.player.y === 0) {
         this.centerPlayer();
@@ -309,6 +811,7 @@
 
     update(dt) {
       this.elapsed += dt;
+      this.garden.update(dt);
 
       // Ambient particles always drift gently for a live canvas
       for (const star of this.ambientStars) {
@@ -415,42 +918,7 @@
     }
 
     renderBackground() {
-      const { ctx, width, height } = this;
-      const grad = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.35,
-        Math.min(width, height) * 0.08,
-        width * 0.5,
-        height * 0.5,
-        Math.max(width, height) * 0.85
-      );
-      grad.addColorStop(0, '#0f302a');
-      grad.addColorStop(0.55, CONFIG.colors.bgTop);
-      grad.addColorStop(1, CONFIG.colors.bgBottom);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, width, height);
-
-      // Subtle spectroscope reticle rings
-      ctx.save();
-      ctx.translate(width / 2, height / 2);
-      ctx.strokeStyle = CONFIG.colors.grid;
-      ctx.lineWidth = 1;
-      const maxR = Math.min(width, height) * 0.45;
-      for (let i = 1; i <= 3; i += 1) {
-        ctx.beginPath();
-        ctx.arc(0, 0, (maxR * i) / 3, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // Ambient drifting motes
-      for (const star of this.ambientStars) {
-        const twinkle = 0.65 + 0.35 * Math.sin(this.elapsed * 2 + star.phase);
-        ctx.fillStyle = `rgba(78, 242, 184, ${(star.alpha * twinkle).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      this.garden.render(this.ctx, this.elapsed);
     }
 
     renderPlayer() {
