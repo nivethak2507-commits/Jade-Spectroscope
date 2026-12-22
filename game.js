@@ -790,6 +790,13 @@
       this.dispersionPulse = 0;
       this.spectroscopeBounds = null;
 
+      // Elemental locks state
+      this.locks = [];
+      this.activeLockIndex = 0;
+      this.feedbackText = '';
+      this.feedbackColor = '#4ef2b8';
+      this.feedbackTimer = 0;
+
       this.onResize = this.handleResize.bind(this);
       this.onGlobalKeyDown = this.handleGlobalKeyDown.bind(this);
       this.loop = this.loop.bind(this);
@@ -854,12 +861,66 @@
       }
     }
 
+    setupLocks() {
+      const lockCount = this.currentLevelIndex === 1 ? 4 : 3;
+      const poolSize = this.currentLevelIndex === 1 ? 6 : 4;
+      const indices = Array.from({ length: poolSize }, (_, i) => i);
+      // Shuffle indices for variety
+      for (let i = indices.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indices[i], indices[j]] = [indices[j], indices[i]];
+      }
+      this.locks = indices.slice(0, lockCount).map((elementIndex) => ({
+        elementIndex,
+        unlocked: false,
+      }));
+      this.activeLockIndex = 0;
+      this.feedbackText = '';
+      this.feedbackTimer = 0;
+    }
+
+    showFeedback(text, color = '#4ef2b8') {
+      this.feedbackText = text;
+      this.feedbackColor = color;
+      this.feedbackTimer = 1.6;
+    }
+
     activateSpectroscope() {
-      this.spectroscopeActive = !this.spectroscopeActive;
+      this.spectroscopeActive = true;
       this.dispersionPulse = 1;
-      this.sound.playCatch(true);
-      if (this.spectroscopeBounds) {
-        this.emitBurst(this.spectroscopeBounds.n2x, this.spectroscopeBounds.cy, '#4ef2b8', 14);
+
+      if (this.state !== STATE.PLAYING || this.locks.length === 0) {
+        this.sound.playCatch(true);
+        return;
+      }
+
+      const activeLock = this.locks[this.activeLockIndex];
+      if (!activeLock || activeLock.unlocked) return;
+
+      const selectedIdx = this.selectedBlockIndex >= 0 ? this.selectedBlockIndex : 0;
+      if (selectedIdx === activeLock.elementIndex) {
+        activeLock.unlocked = true;
+        this.score += 50 * this.combo;
+        this.combo = Math.min(8, this.combo + 1);
+        this.sound.playCatch(true);
+        this.showFeedback('Lock Unlocked! Pattern Matched', '#4ef2b8');
+        if (this.spectroscopeBounds) {
+          this.emitBurst(this.spectroscopeBounds.n2x, this.spectroscopeBounds.cy, '#4ef2b8', 22);
+        }
+        this.updateUI();
+
+        const nextIdx = this.locks.findIndex((l) => !l.unlocked);
+        if (nextIdx === -1) {
+          this.completeLevel();
+        } else {
+          this.activeLockIndex = nextIdx;
+        }
+      } else {
+        this.sound.playHit();
+        this.showFeedback('Pattern Mismatch — Select another jade block', '#ff8a96');
+        if (this.spectroscopeBounds) {
+          this.emitBurst(this.spectroscopeBounds.n2x, this.spectroscopeBounds.cy, '#ff6b7a', 10);
+        }
       }
     }
 
@@ -1063,7 +1124,10 @@
       this.bursts = [];
       this.selectedBlockIndex = 0;
       this.hoveredBlockIndex = -1;
+      this.spectroscopeActive = false;
+      this.dispersion = 0;
       this.layoutJadeBlocks();
+      this.setupLocks();
       this.centerPlayer();
       this.updateUI();
     }
@@ -1194,6 +1258,9 @@
         : 0.35;
       this.dispersion += (targetDispersion - this.dispersion) * (1 - Math.exp(-5.5 * dt));
       this.dispersionPulse = Math.max(0, this.dispersionPulse - dt * 1.8);
+      if (this.feedbackTimer > 0) {
+        this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
+      }
 
       if (this.state !== STATE.PLAYING) {
         this.updateBursts(dt);
@@ -1697,8 +1764,81 @@
       ctx.restore();
     }
 
+    renderElementalLocks() {
+      if (this.state !== STATE.PLAYING && this.state !== STATE.PAUSED) return;
+      if (this.locks.length === 0) return;
+
+      const { ctx, width } = this;
+      const activeLock = this.locks[this.activeLockIndex];
+      const targetEl = ELEMENTS[activeLock.elementIndex % ELEMENTS.length];
+
+      const panelW = Math.min(340, width * 0.64);
+      const panelH = 66;
+      const px = (width - panelW) * 0.5;
+      const py = 78;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(5, 19, 17, 0.78)';
+      ctx.strokeStyle = 'rgba(247, 201, 110, 0.45)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(px, py, panelW, panelH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Header + lock pips
+      const unlockedCount = this.locks.filter((l) => l.unlocked).length;
+      ctx.fillStyle = 'rgba(247, 201, 110, 0.92)';
+      ctx.font = '600 11px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`ELEMENTAL LOCK  (${unlockedCount}/${this.locks.length} UNLOCKED)`, px + 14, py + 19);
+
+      // Required pattern mini-strip
+      const stripX = px + 14;
+      const stripY = py + 29;
+      const stripW = panelW - 28;
+      const stripH = 22;
+
+      const grad = ctx.createLinearGradient(stripX, stripY, stripX + stripW, stripY);
+      grad.addColorStop(0.0, '#ff4452');
+      grad.addColorStop(0.2, '#ff9438');
+      grad.addColorStop(0.38, '#ffe048');
+      grad.addColorStop(0.56, '#40e88a');
+      grad.addColorStop(0.76, '#48aeff');
+      grad.addColorStop(1.0, '#b06cff');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(stripX, stripY, stripW, stripH, 5);
+      ctx.fill();
+
+      // Dark required absorption lines
+      ctx.fillStyle = '#040b0a';
+      targetEl.lines.forEach((pos) => {
+        ctx.fillRect(stripX + pos * stripW - 2.5, stripY, 5, stripH);
+      });
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(stripX, stripY, stripW, stripH, 5);
+      ctx.stroke();
+
+      // Optional transient feedback toast below the lock panel
+      if (this.feedbackTimer > 0 && this.feedbackText) {
+        ctx.globalAlpha = Math.min(1, this.feedbackTimer * 1.4);
+        ctx.fillStyle = this.feedbackColor;
+        ctx.font = '600 12px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(this.feedbackText, width * 0.5, py + panelH + 18);
+      }
+
+      ctx.restore();
+    }
+
     render() {
       this.renderBackground();
+      this.renderElementalLocks();
       this.renderSpectroscopeAssembly();
       this.renderAbsorptionStrip();
       this.renderJadeBlocks();
