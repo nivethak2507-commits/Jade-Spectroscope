@@ -801,6 +801,10 @@
       this.feedbackColor = '#4ef2b8';
       this.feedbackTimer = 0;
 
+      // Interactive tutorial state (Level 1 only; never auto-solves)
+      this.tutorialStep = 0;
+      this.tutorialDone = false;
+
       this.onResize = this.handleResize.bind(this);
       this.onGlobalKeyDown = this.handleGlobalKeyDown.bind(this);
       this.loop = this.loop.bind(this);
@@ -863,6 +867,15 @@
       if (playFeedback) {
         this.sound.playClick();
         this.emitBurst(b.x + b.w * 0.5, b.y + b.h * 0.5, b.color, 8);
+        if (this.currentLevelIndex === 0 && !this.tutorialDone) {
+          if (this.tutorialStep === 0) {
+            this.tutorialStep = 1;
+          }
+          const activeLock = this.locks[this.activeLockIndex];
+          if (this.tutorialStep === 2 && activeLock && index === activeLock.elementIndex) {
+            this.tutorialStep = 3;
+          }
+        }
       }
     }
 
@@ -1156,6 +1169,8 @@
       this.dispersion = 0;
       this.layoutJadeBlocks();
       this.setupLocks();
+      this.tutorialStep = 0;
+      this.tutorialDone = this.currentLevelIndex !== 0;
       this.centerPlayer();
       this.updateUI();
     }
@@ -1518,6 +1533,10 @@
             this.sound.playCatch(true);
             this.showFeedback(`Paired! (${a.polarity}) and (${b.polarity}) Connected`, '#4ef2b8');
             this.emitBurst((acx + bcx) * 0.5, (acy + bcy) * 0.5, '#4ef2b8', 18);
+            if (this.currentLevelIndex === 0 && !this.tutorialDone && this.tutorialStep < 2) {
+              const activeLock = this.locks[this.activeLockIndex];
+              this.tutorialStep = activeLock && this.selectedBlockIndex === activeLock.elementIndex ? 3 : 2;
+            }
             this.updateUI();
           } else {
             // Invalid same-polarity repulsion!
@@ -1989,6 +2008,41 @@
       ctx.restore();
     }
 
+    renderTutorialBanner() {
+      if (this.state !== STATE.PLAYING || this.currentLevelIndex !== 0 || this.tutorialDone) return;
+
+      const steps = [
+        'Tutorial 1/4: Click a jade block (or press ← / →) to select it.',
+        'Tutorial 2/4: Drag a (+) block onto a (−) block to build a glowing jade bridge.',
+        'Tutorial 3/4: Select the jade block whose dark lines match the Elemental Lock above.',
+        'Tutorial 4/4: Click a spectroscope node (or press Enter / E) to unlock the gate!',
+      ];
+      const text = steps[Math.min(this.tutorialStep, steps.length - 1)];
+
+      const { ctx, width, height } = this;
+      ctx.save();
+      ctx.font = '600 12px system-ui, sans-serif';
+      const padX = 18;
+      const boxW = Math.min(width - 24, ctx.measureText(text).width + padX * 2);
+      const boxH = 30;
+      const x = (width - boxW) * 0.5;
+      const y = height - boxH - 12;
+
+      ctx.fillStyle = 'rgba(5, 19, 17, 0.86)';
+      ctx.strokeStyle = 'rgba(247, 201, 110, 0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(x, y, boxW, boxH, 999);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fff6d6';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, width * 0.5, y + boxH * 0.5 + 0.5);
+      ctx.restore();
+    }
+
     render() {
       this.renderBackground();
       this.renderElementalLocks();
@@ -1998,6 +2052,7 @@
       this.renderMotes();
       this.renderPlayer();
       this.renderBursts();
+      this.renderTutorialBanner();
     }
 
     loop(timestamp) {
