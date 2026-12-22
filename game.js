@@ -1168,7 +1168,11 @@
 
       this.ui.nextLevelBtn.addEventListener('click', () => {
         this.sound.playClick();
-        this.start(1);
+        if (this.challengeMode) {
+          this.startChallenge();
+        } else {
+          this.start(1);
+        }
       });
       this.ui.completeLevelsBtn.addEventListener('click', () => {
         this.sound.playClick();
