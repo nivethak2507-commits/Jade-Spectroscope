@@ -51,6 +51,8 @@
     constructor() {
       this.enabled = true;
       this.ctx = null;
+      this.bgmTimer = null;
+      this.bgmStep = 0;
     }
 
     ensureContext() {
@@ -62,43 +64,80 @@
       if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
       }
+      this.startMusic();
       return this.ctx;
+    }
+
+    startMusic() {
+      if (!this.enabled || this.bgmTimer) return;
+      // Gentle pentatonic imperial garden melody (D4, E4, G4, A4, B4, D5)
+      const scale = [293.66, 329.63, 392.0, 440.0, 493.88, 587.33];
+      const pattern = [0, 2, 3, 4, 3, 2, 1, 2, 5, 4, 3, 1];
+      this.bgmTimer = window.setInterval(() => {
+        if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+        const note = scale[pattern[this.bgmStep % pattern.length]];
+        this.bgmStep += 1;
+        this.playRawTone(note, 1.4, 'sine', 0.018);
+      }, 1100);
+    }
+
+    stopMusic() {
+      if (this.bgmTimer) {
+        window.clearInterval(this.bgmTimer);
+        this.bgmTimer = null;
+      }
     }
 
     toggle() {
       this.enabled = !this.enabled;
       if (this.enabled) {
         this.playTone(587.33, 0.08, 'sine', 0.06);
+        this.startMusic();
+      } else {
+        this.stopMusic();
       }
       return this.enabled;
+    }
+
+    playRawTone(freq, duration = 0.1, type = 'sine', volume = 0.05) {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
     }
 
     playTone(freq, duration = 0.1, type = 'sine', volume = 0.05) {
       const ctx = this.ensureContext();
       if (!ctx) return;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(volume, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + duration);
+      this.playRawTone(freq, duration, type, volume);
     }
 
     playClick() {
       this.playTone(523.25, 0.06, 'triangle', 0.04);
     }
 
+    playActivate() {
+      this.playTone(440, 0.14, 'sine', 0.045);
+      window.setTimeout(() => this.playTone(659.25, 0.18, 'sine', 0.04), 70);
+    }
+
     playCatch(isAmber) {
-      this.playTone(isAmber ? 783.99 : 659.25, 0.12, 'sine', 0.055);
+      this.playTone(isAmber ? 783.99 : 659.25, 0.14, 'sine', 0.055);
+      if (isAmber) {
+        window.setTimeout(() => this.playTone(1046.5, 0.2, 'sine', 0.045), 65);
+      }
     }
 
     playHit() {
-      this.playTone(196, 0.18, 'sawtooth', 0.05);
+      this.playTone(196, 0.18, 'sawtooth', 0.045);
     }
   }
 
@@ -1364,9 +1403,15 @@
         }
       }
 
-      // Level 2: countdown cracking stone counterweights
+      // Level 2: countdown cracking stone counterweights & dust particles
       if (this.state === STATE.PLAYING && this.currentLevelIndex === 1) {
         this.counterweightTimer = Math.max(0, this.counterweightTimer - dt);
+        const danger = 1 - this.counterweightTimer / this.counterweightMaxTime;
+        if (danger > 0.25 && Math.random() < danger * 0.14) {
+          const sx = Math.random() < 0.5 ? this.width * 0.11 : this.width * 0.89;
+          const sy = this.height * 0.24 + danger * 28 + 64;
+          this.emitBurst(sx + (Math.random() - 0.5) * 32, sy, '#9aa8a4', 2);
+        }
         if (this.counterweightTimer <= 0) {
           this.sound.playHit();
           this.showFeedback('Counterweights Collapsed!', '#ff6b7a');
