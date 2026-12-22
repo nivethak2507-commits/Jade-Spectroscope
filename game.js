@@ -1889,6 +1889,54 @@
       drawNode(n1x, cy, elapsed * (0.5 + dispersion * 0.9), 'ENTRY NODE');
       drawNode(n2x, cy, -elapsed * (0.5 + dispersion * 0.9), 'DISPERSION NODE');
 
+      // Level 2: Additional linked secondary spectroscope assembly & light path
+      if (this.currentLevelIndex === 1 && (this.state === STATE.PLAYING || this.state === STATE.PAUSED)) {
+        const subY = cy - Math.min(82, height * 0.13);
+        const subSpan = spread * 0.58;
+        const s1x = width * 0.5 - subSpan;
+        const s2x = width * 0.5 + subSpan;
+        const subR = nodeR * 0.68;
+
+        ctx.strokeStyle = 'rgba(78, 242, 184, 0.45)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(n1x, cy);
+        ctx.lineTo(s1x, subY);
+        ctx.lineTo(s2x, subY);
+        ctx.lineTo(n2x, cy);
+        ctx.stroke();
+
+        // Traveling pulse across the secondary light path
+        const st = (elapsed * 0.95) % 1;
+        const spx = s1x + (s2x - s1x) * st;
+        ctx.fillStyle = '#f7c96e';
+        ctx.shadowColor = '#f7c96e';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(spx, subY, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        const drawMiniNode = (x, y, label) => {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.strokeStyle = '#4ef2b8';
+          ctx.fillStyle = 'rgba(14, 58, 48, 0.8)';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(0, 0, subR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#f7c96e';
+          ctx.font = '600 9px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(label, 0, subR + 12);
+          ctx.restore();
+        };
+
+        drawMiniNode(s1x, subY, 'RELAY A');
+        drawMiniNode(s2x, subY, 'RELAY B');
+      }
+
       ctx.restore();
     }
 
