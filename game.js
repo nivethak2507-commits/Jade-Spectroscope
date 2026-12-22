@@ -805,6 +805,10 @@
       this.tutorialStep = 0;
       this.tutorialDone = false;
 
+      // Level 2 cracking stone counterweights danger timer
+      this.counterweightMaxTime = 60;
+      this.counterweightTimer = 60;
+
       this.onResize = this.handleResize.bind(this);
       this.onGlobalKeyDown = this.handleGlobalKeyDown.bind(this);
       this.loop = this.loop.bind(this);
@@ -1187,6 +1191,7 @@
       this.setupLocks();
       this.tutorialStep = 0;
       this.tutorialDone = this.currentLevelIndex !== 0;
+      this.counterweightTimer = this.counterweightMaxTime;
       this.centerPlayer();
       this.updateUI();
     }
@@ -1319,6 +1324,17 @@
       this.dispersionPulse = Math.max(0, this.dispersionPulse - dt * 1.8);
       if (this.feedbackTimer > 0) {
         this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
+      }
+
+      // Level 2: countdown cracking stone counterweights
+      if (this.state === STATE.PLAYING && this.currentLevelIndex === 1) {
+        this.counterweightTimer = Math.max(0, this.counterweightTimer - dt);
+        if (this.counterweightTimer <= 0) {
+          this.sound.playHit();
+          this.showFeedback('Counterweights Collapsed!', '#ff6b7a');
+          this.endGame();
+          return;
+        }
       }
 
       if (this.state !== STATE.PLAYING) {
@@ -2107,9 +2123,110 @@
       ctx.restore();
     }
 
+    renderCounterweights() {
+      if (this.currentLevelIndex !== 1) return;
+      if (this.state !== STATE.PLAYING && this.state !== STATE.PAUSED) return;
+
+      const { ctx, width, height, elapsed } = this;
+      const danger = 1 - this.counterweightTimer / this.counterweightMaxTime;
+      const urgent = this.counterweightTimer < 15;
+      const shake = danger > 0.35 ? Math.sin(elapsed * (urgent ? 38 : 18)) * (danger * 4.5) : 0;
+
+      // Suspended stone counterweights on left and right sides
+      const positions = [width * 0.11, width * 0.89];
+      const cwW = 54;
+      const cwH = 68;
+      const topY = height * 0.24;
+      const dropY = danger * 28;
+
+      positions.forEach((cx) => {
+        ctx.save();
+        ctx.translate(cx + shake, topY + dropY);
+
+        // Suspension chain
+        ctx.strokeStyle = urgent ? '#ff8a96' : '#6c807b';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(0, -topY - dropY);
+        ctx.lineTo(0, 0);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Carved stone block
+        const stone = ctx.createLinearGradient(-cwW / 2, 0, cwW / 2, cwH);
+        stone.addColorStop(0, urgent ? '#4a2b2e' : '#3a4a47');
+        stone.addColorStop(1, urgent ? '#2b1618' : '#1e2826');
+        ctx.fillStyle = stone;
+        ctx.strokeStyle = urgent ? '#ff6b7a' : 'rgba(247, 201, 110, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-cwW / 2, 0, cwW, cwH, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Progressive visible cracks based on danger (0 -> 1)
+        ctx.strokeStyle = urgent ? '#ff8a96' : '#081210';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        if (danger > 0.15) {
+          ctx.moveTo(-6, 0);
+          ctx.lineTo(2, 16);
+          ctx.lineTo(-4, 28);
+        }
+        if (danger > 0.4) {
+          ctx.moveTo(2, 16);
+          ctx.lineTo(14, 26);
+          ctx.lineTo(8, 44);
+        }
+        if (danger > 0.65) {
+          ctx.moveTo(-4, 28);
+          ctx.lineTo(-18, 42);
+          ctx.lineTo(-10, 58);
+          ctx.moveTo(8, 44);
+          ctx.lineTo(18, cwH);
+        }
+        if (danger > 0.85) {
+          ctx.moveTo(-18, 42);
+          ctx.lineTo(-24, 52);
+          ctx.moveTo(14, 26);
+          ctx.lineTo(24, 18);
+        }
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Danger meter bar at top-left below HUD
+      const barW = Math.min(220, width * 0.44);
+      const barH = 12;
+      const bx = (width - barW) * 0.5;
+      const by = 152;
+      ctx.save();
+      ctx.fillStyle = 'rgba(5, 19, 17, 0.82)';
+      ctx.strokeStyle = urgent ? '#ff6b7a' : 'rgba(247, 201, 110, 0.4)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, barW, barH, 999);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = urgent ? '#ff6b7a' : danger > 0.5 ? '#f7c96e' : '#4ef2b8';
+      const fillW = Math.max(4, barW * (1 - danger));
+      ctx.beginPath();
+      ctx.roundRect(bx, by, fillW, barH, 999);
+      ctx.fill();
+
+      ctx.fillStyle = urgent ? '#ffb3bc' : '#e9fff7';
+      ctx.font = '600 10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`COUNTERWEIGHT INTEGRITY  ${Math.ceil(this.counterweightTimer)}s`, width * 0.5, by + barH + 12);
+      ctx.restore();
+    }
+
     render() {
       this.renderBackground();
       this.renderElementalLocks();
+      this.renderCounterweights();
       this.renderSpectroscopeAssembly();
       this.renderAbsorptionStrip();
       this.renderJadeBlocks();
