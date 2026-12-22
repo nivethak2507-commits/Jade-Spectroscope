@@ -9,13 +9,33 @@
     EXIT: 'exit',
     PLAYING: 'playing',
     PAUSED: 'paused',
+    COMPLETE: 'complete',
     GAMEOVER: 'gameover',
   };
 
+  const STORAGE_KEY = 'jade_spectroscope_level1_done';
+
   const LEVELS = [
-    { label: 'I', name: 'Courtyard Dawn', integrity: 3, baseInterval: 0.95, minInterval: 0.42, speedBonus: 0, hazardRate: 0.2 },
-    { label: 'II', name: 'Lantern Promenade', integrity: 3, baseInterval: 0.76, minInterval: 0.34, speedBonus: 42, hazardRate: 0.25 },
-    { label: 'III', name: 'Moon Gate Sanctum', integrity: 2, baseInterval: 0.62, minInterval: 0.28, speedBonus: 78, hazardRate: 0.3 },
+    {
+      label: '1',
+      name: 'Beginner Spectroscope',
+      integrity: 3,
+      baseInterval: 0.92,
+      minInterval: 0.42,
+      speedBonus: 0,
+      hazardRate: 0.18,
+      targetScore: 150,
+    },
+    {
+      label: '2',
+      name: 'Advanced Spectroscope',
+      integrity: 3,
+      baseInterval: 0.64,
+      minInterval: 0.28,
+      speedBonus: 65,
+      hazardRate: 0.28,
+      targetScore: null,
+    },
   ];
 
   class SoundManager {
@@ -690,8 +710,17 @@
         levelsOverlay: document.getElementById('levels-overlay'),
         instructionsOverlay: document.getElementById('instructions-overlay'),
         pauseOverlay: document.getElementById('pause-overlay'),
+        completeOverlay: document.getElementById('complete-overlay'),
+        completeTitle: document.getElementById('complete-title'),
+        completeSubtitle: document.getElementById('complete-subtitle'),
+        completeScore: document.getElementById('complete-score'),
+        nextLevelBtn: document.getElementById('next-level-btn'),
+        completeLevelsBtn: document.getElementById('complete-levels-btn'),
+        completeMenuBtn: document.getElementById('complete-menu-btn'),
         gameoverOverlay: document.getElementById('gameover-overlay'),
         exitOverlay: document.getElementById('exit-overlay'),
+        level2Card: document.getElementById('level-card-1'),
+        level2Status: document.getElementById('level-2-status'),
         playBtn: document.getElementById('play-btn'),
         storySkipBtn: document.getElementById('story-skip-btn'),
         storyContinueBtn: document.getElementById('story-continue-btn'),
@@ -714,6 +743,7 @@
       this.garden = new GardenScene();
       this.sound = new SoundManager();
       this.currentLevelIndex = 0;
+      this.level1Completed = localStorage.getItem(STORAGE_KEY) === 'true';
       this.state = STATE.MENU;
       this.width = 0;
       this.height = 0;
@@ -816,10 +846,27 @@
       this.ui.restartPauseBtn.addEventListener('click', () => this.start(this.currentLevelIndex));
       this.ui.restartBtn.addEventListener('click', () => this.start(this.currentLevelIndex));
 
+      this.ui.nextLevelBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.start(1);
+      });
+      this.ui.completeLevelsBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.setState(STATE.LEVELS);
+      });
+      this.ui.completeMenuBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.setState(STATE.MENU);
+      });
+
       this.ui.levelCards.forEach((card) => {
         card.addEventListener('click', () => {
-          this.sound.playClick();
           const idx = Number(card.dataset.level) || 0;
+          if (idx === 1 && !this.level1Completed) {
+            this.sound.playHit();
+            return;
+          }
+          this.sound.playClick();
           this.start(idx);
         });
       });
@@ -907,6 +954,22 @@
       this.updateUI();
     }
 
+    completeLevel() {
+      if (this.currentLevelIndex === 0 && !this.level1Completed) {
+        this.level1Completed = true;
+        try {
+          localStorage.setItem(STORAGE_KEY, 'true');
+        } catch (_) {
+          // Ignore storage errors in restricted environments
+        }
+      }
+      this.sound.playCatch(true);
+      this.ui.completeTitle.textContent = `${LEVELS[this.currentLevelIndex].name} Complete!`;
+      this.ui.completeSubtitle.textContent = 'Level 2 Advanced Spectroscope is now unlocked.';
+      this.ui.completeScore.textContent = String(this.score);
+      this.setState(STATE.COMPLETE);
+    }
+
     updateUI() {
       const level = LEVELS[this.currentLevelIndex];
       this.ui.level.textContent = level.label;
@@ -914,12 +977,23 @@
       this.ui.combo.textContent = `x${this.combo}`;
       this.ui.integrity.textContent = String(this.integrity);
 
+      // Update Level 2 lock state
+      if (this.ui.level2Card && this.ui.level2Status) {
+        const unlocked = this.level1Completed;
+        this.ui.level2Card.classList.toggle('is-locked', !unlocked);
+        this.ui.level2Card.setAttribute('aria-disabled', String(!unlocked));
+        this.ui.level2Status.textContent = unlocked
+          ? 'Unlocked • 3 Integrity • Swift Motes'
+          : 'Locked • Complete Level 1 to unlock';
+      }
+
       this.ui.hud.classList.toggle('is-visible', this.state === STATE.PLAYING || this.state === STATE.PAUSED);
       this.ui.titleOverlay.classList.toggle('is-visible', this.state === STATE.MENU);
       this.ui.storyOverlay.classList.toggle('is-visible', this.state === STATE.STORY);
       this.ui.levelsOverlay.classList.toggle('is-visible', this.state === STATE.LEVELS);
       this.ui.instructionsOverlay.classList.toggle('is-visible', this.state === STATE.INSTRUCTIONS);
       this.ui.pauseOverlay.classList.toggle('is-visible', this.state === STATE.PAUSED);
+      this.ui.completeOverlay.classList.toggle('is-visible', this.state === STATE.COMPLETE);
       this.ui.gameoverOverlay.classList.toggle('is-visible', this.state === STATE.GAMEOVER);
       this.ui.exitOverlay.classList.toggle('is-visible', this.state === STATE.EXIT);
     }
@@ -1047,6 +1121,12 @@
           );
           this.motes.splice(i, 1);
           this.updateUI();
+
+          const activeLevel = LEVELS[this.currentLevelIndex];
+          if (activeLevel.targetScore !== null && this.score >= activeLevel.targetScore) {
+            this.completeLevel();
+            return;
+          }
           continue;
         }
 

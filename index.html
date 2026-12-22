@@ -48,23 +48,30 @@
 
       <!-- Level Selection -->
       <section id="levels-overlay" class="overlay menu-card" aria-label="Level Selection">
-        <p class="eyebrow">Choose Terrace</p>
+        <p class="eyebrow">Choose Spectroscope</p>
         <h2 class="overlay-heading">Level Selection</h2>
         <div class="level-grid">
-          <button type="button" class="level-card" data-level="0">
-            <span class="level-num">I</span>
-            <span class="level-name">Courtyard Dawn</span>
-            <span class="level-meta">Calm pace &bull; 3 Integrity</span>
+          <button type="button" class="level-card" data-level="0" id="level-card-0">
+            <span class="level-num">1</span>
+            <div class="level-info">
+              <div class="level-header">
+                <span class="level-name">Beginner Spectroscope</span>
+                <span class="difficulty-badge easy">Easy</span>
+              </div>
+              <p class="level-desc">Calibrate a calm courtyard beam and reach 150 points to unlock Level 2.</p>
+              <span class="level-meta">3 Integrity &bull; Steady Motes</span>
+            </div>
           </button>
-          <button type="button" class="level-card" data-level="1">
-            <span class="level-num">II</span>
-            <span class="level-name">Lantern Promenade</span>
-            <span class="level-meta">Swift motes &bull; 3 Integrity</span>
-          </button>
-          <button type="button" class="level-card" data-level="2">
-            <span class="level-num">III</span>
-            <span class="level-name">Moon Gate Sanctum</span>
-            <span class="level-meta">Master trial &bull; 2 Integrity</span>
+          <button type="button" class="level-card is-locked" data-level="1" id="level-card-1" aria-disabled="true">
+            <span class="level-num">2</span>
+            <div class="level-info">
+              <div class="level-header">
+                <span class="level-name">Advanced Spectroscope</span>
+                <span class="difficulty-badge hard">Hard</span>
+              </div>
+              <p class="level-desc">Master swift spectrum streams and crimson shards under the moon gate.</p>
+              <span class="level-meta" id="level-2-status">Locked &bull; Complete Level 1 to unlock</span>
+            </div>
           </button>
         </div>
         <button id="levels-back-btn" type="button" class="secondary-btn">Back to Menu</button>
@@ -110,6 +117,17 @@
         <button id="resume-btn" type="button" class="primary-btn menu-btn">Resume</button>
         <button id="restart-pause-btn" type="button" class="secondary-btn menu-btn">Restart</button>
         <button id="pause-menu-btn" type="button" class="ghost-btn menu-btn">Main Menu</button>
+      </section>
+
+      <!-- Level Complete -->
+      <section id="complete-overlay" class="overlay menu-card" aria-label="Level Complete">
+        <p class="eyebrow">Spectroscope Aligned</p>
+        <h2 class="overlay-heading" id="complete-title">Level Complete!</h2>
+        <p class="subtitle" id="complete-subtitle">Level 2 Advanced Spectroscope is now unlocked.</p>
+        <p class="subtitle">Score: <strong id="complete-score">0</strong></p>
+        <button id="next-level-btn" type="button" class="primary-btn menu-btn">Play Level 2</button>
+        <button id="complete-levels-btn" type="button" class="secondary-btn menu-btn">Level Selection</button>
+        <button id="complete-menu-btn" type="button" class="ghost-btn menu-btn">Main Menu</button>
       </section>
 
       <!-- Game Over -->
