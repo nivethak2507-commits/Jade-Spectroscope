@@ -916,20 +916,32 @@
       const activeLock = this.locks[this.activeLockIndex];
       if (!activeLock || activeLock.unlocked) return;
 
+      // Level 1 validation: require a paired (+) and (-) jade bridge before unlocking
+      if (this.currentLevelIndex === 0 && this.blockPairs.length === 0) {
+        this.sound.playHit();
+        this.showFeedback('Connect a (+) and (−) Jade Bridge first!', '#f7c96e');
+        if (this.spectroscopeBounds) {
+          this.emitBurst(this.spectroscopeBounds.n1x, this.spectroscopeBounds.cy, '#f7c96e', 10);
+        }
+        return;
+      }
+
       const selectedIdx = this.selectedBlockIndex >= 0 ? this.selectedBlockIndex : 0;
       if (selectedIdx === activeLock.elementIndex) {
         activeLock.unlocked = true;
         this.score += 50 * this.combo;
         this.combo = Math.min(8, this.combo + 1);
         this.sound.playCatch(true);
-        this.showFeedback('Lock Unlocked! Pattern Matched', '#4ef2b8');
+        this.showFeedback('All Objectives Validated — Gate Unlocked!', '#4ef2b8');
         if (this.spectroscopeBounds) {
-          this.emitBurst(this.spectroscopeBounds.n2x, this.spectroscopeBounds.cy, '#4ef2b8', 22);
+          this.emitBurst(this.spectroscopeBounds.n2x, this.spectroscopeBounds.cy, '#4ef2b8', 26);
+          this.emitBurst(this.width * 0.5, this.height * 0.42, '#f7c96e', 28);
         }
         this.updateUI();
 
         const nextIdx = this.locks.findIndex((l) => !l.unlocked);
         if (nextIdx === -1) {
+          this.tutorialDone = true;
           this.completeLevel();
         } else {
           this.activeLockIndex = nextIdx;
