@@ -1429,8 +1429,141 @@
       });
     }
 
+    renderSpectroscopeAssembly() {
+      const { ctx, width, height, elapsed } = this;
+      const cy = height * 0.48;
+      const spread = Math.min(width * 0.16, 150);
+      const n1x = width * 0.5 - spread;
+      const n2x = width * 0.5 + spread;
+      const nodeR = Math.min(34, Math.max(24, Math.min(width, height) * 0.048));
+      const pulse = 0.88 + Math.sin(elapsed * 2.4) * 0.12;
+
+      ctx.save();
+
+      // Incoming white-gold beam entering Node 1
+      const entryStartX = Math.max(24, n1x - spread * 0.95);
+      const entryStartY = cy - nodeR * 1.1;
+      const entryGrad = ctx.createLinearGradient(entryStartX, entryStartY, n1x, cy);
+      entryGrad.addColorStop(0, 'rgba(255, 248, 220, 0.12)');
+      entryGrad.addColorStop(1, 'rgba(255, 246, 200, 0.92)');
+      ctx.strokeStyle = entryGrad;
+      ctx.lineWidth = 4.5;
+      ctx.shadowColor = '#ffe8a3';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.moveTo(entryStartX, entryStartY);
+      ctx.lineTo(n1x, cy);
+      ctx.stroke();
+
+      // Dispersed colored spectrum bands exiting Node 2
+      const bands = [
+        { color: 'rgba(255, 95, 109, 0.58)', angle: -0.32 },
+        { color: 'rgba(247, 201, 110, 0.58)', angle: -0.16 },
+        { color: 'rgba(78, 242, 184, 0.62)', angle: 0 },
+        { color: 'rgba(82, 214, 245, 0.56)', angle: 0.16 },
+        { color: 'rgba(179, 136, 255, 0.52)', angle: 0.32 },
+      ];
+      const beamLen = Math.min(width * 0.24, 220);
+
+      bands.forEach((band, i) => {
+        const wobble = Math.sin(elapsed * 1.8 + i * 0.7) * 0.015;
+        const a = band.angle + wobble;
+        const ex = n2x + Math.cos(a) * beamLen;
+        const ey = cy + Math.sin(a) * beamLen;
+
+        ctx.strokeStyle = band.color;
+        ctx.lineWidth = 6 * pulse;
+        ctx.shadowColor = band.color;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.moveTo(n2x + nodeR * 0.35, cy);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+      });
+
+      // Connecting jade conduit between Node 1 and Node 2
+      ctx.shadowColor = '#4ef2b8';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = 'rgba(20, 94, 73, 0.9)';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(n1x, cy);
+      ctx.lineTo(n2x, cy);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(78, 242, 184, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(n1x, cy);
+      ctx.lineTo(n2x, cy);
+      ctx.stroke();
+
+      // Traveling light pulse along the conduit
+      const t = (elapsed * 0.55) % 1;
+      const px = n1x + (n2x - n1x) * t;
+      ctx.fillStyle = '#fff6d6';
+      ctx.shadowColor = '#4ef2b8';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(px, cy, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Helper to draw each jade spectroscope node
+      const drawNode = (x, y, rot, label) => {
+        ctx.save();
+        ctx.translate(x, y);
+
+        const halo = ctx.createRadialGradient(0, 0, nodeR * 0.25, 0, 0, nodeR * 1.9);
+        halo.addColorStop(0, 'rgba(78, 242, 184, 0.36)');
+        halo.addColorStop(1, 'rgba(78, 242, 184, 0)');
+        ctx.fillStyle = halo;
+        ctx.shadowBlur = 0;
+        ctx.beginPath();
+        ctx.arc(0, 0, nodeR * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer jade & gold ring
+        ctx.strokeStyle = '#f7c96e';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, nodeR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Inner hexagonal jade crystal
+        ctx.rotate(rot);
+        ctx.fillStyle = 'rgba(30, 200, 142, 0.34)';
+        ctx.strokeStyle = '#4ef2b8';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i += 1) {
+          const a = (Math.PI * 2 * i) / 6;
+          const vx = Math.cos(a) * nodeR * 0.68;
+          const vy = Math.sin(a) * nodeR * 0.68;
+          if (i === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Subtle label beneath node
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(233, 255, 247, 0.72)';
+        ctx.font = '600 11px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, x, y + nodeR + 18);
+      };
+
+      drawNode(n1x, cy, elapsed * 0.5, 'ENTRY NODE');
+      drawNode(n2x, cy, -elapsed * 0.5, 'DISPERSION NODE');
+
+      ctx.restore();
+    }
+
     render() {
       this.renderBackground();
+      this.renderSpectroscopeAssembly();
       this.renderJadeBlocks();
       this.renderMotes();
       this.renderPlayer();
