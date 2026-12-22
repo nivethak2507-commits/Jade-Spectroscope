@@ -916,10 +916,14 @@
       const activeLock = this.locks[this.activeLockIndex];
       if (!activeLock || activeLock.unlocked) return;
 
-      // Level 1 validation: require a paired (+) and (-) jade bridge before unlocking
-      if (this.currentLevelIndex === 0 && this.blockPairs.length === 0) {
+      // Require stable connected (+) and (-) jade bridges before unlocking
+      const requiredPairs = this.currentLevelIndex === 1 ? 2 : 1;
+      if (this.blockPairs.length < requiredPairs) {
         this.sound.playHit();
-        this.showFeedback('Connect a (+) and (−) Jade Bridge first!', '#f7c96e');
+        this.showFeedback(
+          `Connect ${requiredPairs} stable (+) and (−) Jade Bridge${requiredPairs > 1 ? 's' : ''} first! (${this.blockPairs.length}/${requiredPairs})`,
+          '#f7c96e'
+        );
         if (this.spectroscopeBounds) {
           this.emitBurst(this.spectroscopeBounds.n1x, this.spectroscopeBounds.cy, '#f7c96e', 10);
         }
