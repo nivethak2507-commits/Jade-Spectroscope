@@ -1558,12 +1558,21 @@
           if (alreadyPaired) return;
 
           if (a.polarity !== b.polarity) {
+            // Smooth magnetic snap beside its opposite-polarity partner
+            const side = acx <= bcx ? -1 : 1;
+            const targetX = b.x + side * (b.w + 18);
+            const targetY = b.y;
+            a.x = Math.min(Math.max(targetX, 12), this.width - a.w - 12);
+            a.y = Math.min(Math.max(targetY, 90), this.height - a.h - 12);
+            a.pulse = 1;
+            b.pulse = 1;
+
             // Valid opposite-polarity pair!
             this.blockPairs.push({ a: draggedIndex, b: i });
             this.score += 30 * this.combo;
             this.combo = Math.min(8, this.combo + 1);
             this.sound.playCatch(true);
-            this.showFeedback(`Paired! (${a.polarity}) and (${b.polarity}) Connected`, '#4ef2b8');
+            this.showFeedback(`Snapped & Paired! (${a.polarity}) + (${b.polarity}) Bridge Ready`, '#4ef2b8');
             this.emitBurst((acx + bcx) * 0.5, (acy + bcy) * 0.5, '#4ef2b8', 18);
             if (this.currentLevelIndex === 0 && !this.tutorialDone && this.tutorialStep < 2) {
               const activeLock = this.locks[this.activeLockIndex];
@@ -1659,6 +1668,25 @@
         const cx = b.x + b.w * 0.5;
         const cy = b.y + b.h * 0.5;
         const scale = 1 + (isSelected ? 0.08 : isHovered ? 0.04 : 0) + b.pulse * 0.08;
+
+        // Placement preview ring when dragging another block near this one
+        if (this.draggingBlockIndex !== -1 && this.draggingBlockIndex !== i) {
+          const dragged = this.jadeBlocks[this.draggingBlockIndex];
+          const dcx = dragged.x + dragged.w * 0.5;
+          const dcy = dragged.y + dragged.h * 0.5;
+          const dist = Math.hypot(dcx - cx, dcy - cy);
+          if (dist <= (dragged.w + b.w) * 0.65) {
+            const valid = dragged.polarity !== b.polarity;
+            ctx.save();
+            ctx.strokeStyle = valid ? '#4ef2b8' : '#ff6b7a';
+            ctx.lineWidth = 2.4;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            ctx.roundRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12, 13);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
 
         ctx.save();
         ctx.translate(cx, cy);
